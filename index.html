@@ -21,7 +21,15 @@
   <!-- Options (placeholder for future settings) -->
   <section id="screen-options" class="screen">
     <h2>Options</h2>
-    <p class="muted">No options yet. Coming soon.</p>
+    <div class="options-list">
+      <label class="option">
+        <span>
+          <strong>Colourblind mode</strong>
+          <small class="muted">Adds a unique shape to every colour</small>
+        </span>
+        <input type="checkbox" id="opt-cb" class="toggle">
+      </label>
+    </div>
     <button class="btn" data-go="menu">Back</button>
   </section>
 
@@ -45,6 +53,7 @@
       <svg id="board" viewBox="-100 -100 200 200" aria-label="Game board">
         <g id="segments"></g>
         <circle id="orb" cx="0" cy="0" r="60"></circle>
+        <path id="orb-symbol" class="symbol"></path>
       </svg>
     </div>
     <p id="hint" class="muted hint">Tap the circle when it shows your colour</p>

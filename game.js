@@ -3,23 +3,50 @@
 
   // ---- Config -------------------------------------------------------------
   const COLOURS = [
-    { name: 'Red',    hex: '#ff3b3b' },
-    { name: 'Blue',   hex: '#2f5bff' },
-    { name: 'Green',  hex: '#14a83c' },
-    { name: 'Yellow', hex: '#ffe600' },
-    { name: 'Orange', hex: '#ff8c1a' },
-    { name: 'Purple', hex: '#9b3bff' },
-    { name: 'Pink',   hex: '#ff5fc1' },
-    { name: 'Cyan',   hex: '#1ad9ff' },
-    { name: 'Lime',   hex: '#a8ff2e' },
-    { name: 'White',  hex: '#ffffff' },
+    { name: 'Red',    hex: '#ff3b3b', shape: 'triangle' },
+    { name: 'Blue',   hex: '#2f5bff', shape: 'square' },
+    { name: 'Green',  hex: '#14a83c', shape: 'plus' },
+    { name: 'Yellow', hex: '#ffe600', shape: 'star' },
+    { name: 'Orange', hex: '#ff8c1a', shape: 'diamond' },
+    { name: 'Purple', hex: '#9b3bff', shape: 'cross' },
+    { name: 'Pink',   hex: '#ff5fc1', shape: 'heart' },
+    { name: 'Cyan',   hex: '#1ad9ff', shape: 'ring' },
+    { name: 'Lime',   hex: '#a8ff2e', shape: 'hexagon' },
+    { name: 'White',  hex: '#ffffff', shape: 'bars' },
   ];
 
+  // Colourblind shapes: SVG paths drawn in a box from -20 to 20.
+  const poly = (n, r, rot = -90) => 'M' + Array.from({ length: n }, (_, i) => {
+    const a = (rot + i * 360 / n) * Math.PI / 180;
+    return `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+  }).join(' L') + ' Z';
+  const star = () => 'M' + Array.from({ length: 10 }, (_, i) => {
+    const r = i % 2 ? 8 : 20, a = (-90 + i * 36) * Math.PI / 180;
+    return `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
+  }).join(' L') + ' Z';
+  const SHAPES = {
+    triangle: 'M0 -17 L19 16 L-19 16 Z',
+    square:   'M-15 -15 H15 V15 H-15 Z',
+    plus:     'M-6 -19 H6 V-6 H19 V6 H6 V19 H-6 V6 H-19 V-6 H-6 Z',
+    star:     star(),
+    diamond:  poly(4, 20),
+    cross:    'M-15 -7 L-7 -15 L0 -8 L7 -15 L15 -7 L8 0 L15 7 L7 15 L0 8 L-7 15 L-15 7 L-8 0 Z',
+    heart:    'M0 17 C-24 2 -20 -18 -8 -17 C-3 -17 0 -12 0 -9 C0 -12 3 -17 8 -17 C20 -18 24 2 0 17 Z',
+    ring:     'M0 -19 A19 19 0 1 1 0 19 A19 19 0 1 1 0 -19 Z M0 -10 A10 10 0 1 0 0 10 A10 10 0 1 0 0 -10 Z',
+    hexagon:  poly(6, 19, 0),
+    bars:     'M-17 -17 H-7 V17 H-17 Z M-5 -17 H5 V17 H-5 Z M7 -17 H17 V17 H7 Z',
+  };
+  const symbolSvg = (i) =>
+    `<svg viewBox="-20 -20 40 40" aria-hidden="true"><path class="symbol" fill-rule="evenodd" d="${SHAPES[COLOURS[i].shape]}"/></svg>`;
+
   const SEGMENTS = 6;
+  // Chance the next colour is the player's grows the longer it hasn't shown:
+  // no fixed rhythm to learn, but no long unfair droughts either.
+  const BASE_CHANCE = 0.1;
+  const CHANCE_STEP = 0.07;
   const START_INTERVAL = 900;   // ms each colour is shown at the start
   const SPEEDUP = 0.8;          // interval multiplier per successful match
   const MIN_INTERVAL = 280;     // never faster than this (human reaction floor)
-  const MAX_GAP = 4;            // target colour appears at least every N changes
   const GRACE_MS = 70;          // tolerance for a tap that lands just after a change
 
   // ---- State --------------------------------------------------------------
@@ -43,6 +70,24 @@
   const segGroup = $('#segments');
   const hint = $('#hint');
   const chip = $('#target-chip');
+  const orbSymbol = $('#orb-symbol');
+  orbSymbol.setAttribute('fill-rule', 'evenodd');
+
+  // ---- Options ------------------------------------------------------------
+  const optCb = $('#opt-cb');
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } },
+  };
+  function applyColourblind(on) {
+    document.body.classList.toggle('cb', on);
+    optCb.checked = on;
+  }
+  applyColourblind(store.get('cm-colourblind') === '1');
+  optCb.addEventListener('change', () => {
+    applyColourblind(optCb.checked);
+    store.set('cm-colourblind', optCb.checked ? '1' : '0');
+  });
 
   function show(name) {
     screens.forEach((s) => s.classList.toggle('active', s.id === 'screen-' + name));
@@ -62,6 +107,7 @@
     b.setAttribute('aria-checked', 'false');
     b.setAttribute('aria-label', c.name);
     b.title = c.name;
+    b.innerHTML = symbolSvg(i);
     b.addEventListener('click', () => {
       selected = i;
       swatchWrap.querySelectorAll('.swatch').forEach((s, j) =>
@@ -102,10 +148,10 @@
 
   // ---- Game loop ----------------------------------------------------------
   function pickNext() {
-    // Guarantee the target shows up regularly, never repeat the same colour.
-    if (sinceTarget >= MAX_GAP && current !== selected) return selected;
+    // Never repeat the same colour twice in a row.
+    if (current !== selected && Math.random() < BASE_CHANCE + CHANCE_STEP * sinceTarget) return selected;
     let n;
-    do { n = Math.floor(Math.random() * COLOURS.length); } while (n === current);
+    do { n = Math.floor(Math.random() * COLOURS.length); } while (n === current || n === selected);
     return n;
   }
 
@@ -115,6 +161,9 @@
     changedAt = performance.now();
     sinceTarget = i === selected ? 0 : sinceTarget + 1;
     orb.style.fill = COLOURS[i].hex;
+    // scale the 40-unit symbol up to sit inside the 60-radius orb
+    orbSymbol.setAttribute('d', SHAPES[COLOURS[i].shape]);
+    orbSymbol.setAttribute('transform', 'scale(1.6)');
   }
 
   function tick() {
@@ -131,6 +180,7 @@
     sinceTarget = 0;
     current = -1;
     chip.style.background = COLOURS[selected].hex;
+    chip.innerHTML = symbolSvg(selected);
     setHint('Tap the circle when it shows ' + COLOURS[selected].name.toLowerCase(), '');
     renderSegments();
     show('game');
