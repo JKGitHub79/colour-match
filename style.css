@@ -308,3 +308,10 @@ body.themed .plate { display: inline; }
 /* On the world picker, soften the big background so the crisp card and its text stand out */
 #bg { transition: filter 0.4s, transform 0.4s; }
 body.picking #bg { filter: blur(6px) brightness(0.75); transform: scale(1.04); }
+
+/* Centre each screen when it fits, scroll when the window is too short (e.g. a small embedded viewer) */
+.screen { justify-content: flex-start; overflow-y: auto; }
+.screen > :first-child { margin-top: auto; }
+.screen > :last-child { margin-bottom: auto; }
+#screen-game { justify-content: space-between; overflow: hidden; }
+#screen-game > * { margin-top: 0; margin-bottom: 0; }

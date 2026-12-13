@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1117">
+  <title>Colour Match</title>
+  <meta name="claude:search" content="Colour Match is a reaction game. Pick a colour, then tap the big centre circle the moment it flashes that colour as it cycles faster and faster. Fill all six curved progress bars around the circle in a row to win; one wrong tap resets everything. Dark arcade-style look with bright saturated colours.">
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: #0f1117;
+  color: #f2f2f2;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.screen {
+  position: fixed;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+  text-align: center;
+}
+.screen.active { display: flex; }
+
+.title {
+  font-size: clamp(3rem, 14vw, 6rem);
+  line-height: 0.95;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.title span {
+  background: linear-gradient(90deg, #ff3b3b, #ff9f1a, #ffe600, #2ee65c, #1ad1ff, #3b6bff, #a64bff, #ff4fb8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+h2 { font-size: clamp(1.6rem, 6vw, 2.4rem); }
+.muted { color: #8b90a0; }
+
+.menu-buttons { display: flex; flex-direction: column; gap: 0.75rem; width: min(280px, 80vw); }
+.row { display: flex; gap: 0.75rem; }
+
+.btn {
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 600;
+  padding: 0.9rem 1.5rem;
+  border-radius: 14px;
+  border: 2px solid #2a2e3b;
+  background: #1a1d27;
+  color: inherit;
+  cursor: pointer;
+  transition: transform 0.08s, background 0.15s, opacity 0.15s;
+}
+.btn:hover:not(:disabled) { background: #232736; }
+.btn:active:not(:disabled) { transform: scale(0.96); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-primary { background: #f2f2f2; color: #0f1117; border-color: #f2f2f2; }
+.btn-primary:hover:not(:disabled) { background: #fff; }
+.btn-small { font-size: 0.95rem; padding: 0.5rem 0.9rem; }
+
+/* Colour selection */
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: clamp(0.6rem, 3vw, 1rem);
+  width: min(460px, 92vw);
+}
+.swatch {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 4px solid transparent;
+  cursor: pointer;
+  outline-offset: 4px;
+  transition: transform 0.12s, border-color 0.12s;
+}
+.swatch:hover { transform: scale(1.06); }
+.swatch[aria-checked="true"] { transform: scale(1.1); box-shadow: 0 0 0 4px #0f1117, 0 0 0 7px #f2f2f2, 0 0 22px 6px currentColor; }
+
+/* Game */
+#screen-game { justify-content: space-between; }
+.game-top {
+  width: 100%;
+  max-width: 600px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.target { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; }
+.chip { width: 1.4rem; height: 1.4rem; border-radius: 50%; }
+
+.arena {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+#board { width: min(90vw, 70vh, 560px); height: auto; overflow: visible; }
+
+#orb { cursor: pointer; stroke-linejoin: round; transform-box: fill-box; transform-origin: center; }
+#board.shake { animation: shake 0.35s; }
+#board.pop #orb { animation: pop 0.25s; }
+
+.segment { fill: none; stroke: #262a36; stroke-width: 11; stroke-linecap: round; transition: stroke 0.15s; }
+
+.hint { min-height: 1.5em; font-weight: 600; }
+.hint.good { color: #2ee65c; }
+.hint.bad { color: #ff4d4d; }
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+@keyframes pop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
+.win-title { font-size: clamp(2.5rem, 12vw, 4.5rem); }
+
+/* Options */
+.scroll-screen { overflow-y: auto; justify-content: flex-start; }
+.options-wrap {
+  margin-block: auto;
+  width: min(520px, 100%);
+  display: flex; flex-direction: column; gap: 1rem;
+  padding-block: 1rem;
+}
+.options-wrap h2 { margin-bottom: 0.5rem; }
+.panel {
+  background: #171a23;
+  border: 1px solid #262a36;
+  border-radius: 18px;
+  padding: 0.4rem 1.25rem;
+  text-align: left;
+}
+.group {
+  font-size: 0.8rem; font-weight: 700; color: #8b90a0;
+  padding: 0.9rem 0 0.4rem;
+}
+.setting {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  min-height: 64px; padding: 0.75rem 0;
+  border-top: 1px solid #232733;
+}
+.setting[data-switch] { cursor: pointer; }
+.setting-text { display: flex; flex-direction: column; gap: 0.2rem; }
+.setting-name { font-size: 1.05rem; font-weight: 600; }
+.setting-desc { font-size: 0.875rem; color: #8b90a0; line-height: 1.35; }
+.setting.disabled { opacity: 0.4; pointer-events: none; }
+
+/* Switch (a button, so it renders the same in every browser) */
+.switch {
+  flex: none; position: relative;
+  width: 52px; height: 32px; border-radius: 16px;
+  border: 0; padding: 0; background: #2f3442; cursor: pointer;
+  transition: background 0.18s;
+}
+.switch .knob {
+  position: absolute; top: 4px; left: 4px; width: 24px; height: 24px;
+  border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.4);
+  transition: transform 0.18s;
+}
+.switch[aria-checked="true"] { background: #2ee65c; }
+.switch[aria-checked="true"] .knob { transform: translateX(20px); }
+.switch:focus-visible, .slider:focus-visible { outline: 3px solid #f2f2f2; outline-offset: 3px; }
+
+/* Volume slider */
+.slider {
+  -webkit-appearance: none; appearance: none;
+  width: min(180px, 45%); height: 32px; background: transparent; cursor: pointer;
+  --fill: 60%;
+}
+.slider::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 3px;
+  background: linear-gradient(to right, #f2f2f2 var(--fill), #2f3442 var(--fill));
+}
+.slider::-moz-range-track { height: 6px; border-radius: 3px; background: #2f3442; }
+.slider::-moz-range-progress { height: 6px; border-radius: 3px; background: #f2f2f2; }
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px;
+  border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 3px rgba(0,0,0,.4);
+}
+.slider::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 0; }
+
+/* Colourblind preview */
+.preview { border-top: 1px solid #232733; padding: 0.9rem 0 1.1rem; }
+.preview-label { display: block; font-size: 0.8rem; color: #8b90a0; margin-bottom: 0.6rem; }
+.preview-row { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 0.4rem; }
+.preview-row span { aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; }
+.preview-row svg { width: 60%; height: 60%; }
+
+.btn-wide { width: 100%; }
+
+/* Colourblind symbols (hidden unless the mode is on) */
+.symbol { fill: rgba(0, 0, 0, 0.6); pointer-events: none; display: none; }
+body.cb .symbol { display: inline; }
+.swatch, .chip { display: inline-grid; place-items: center; }
+.swatch svg { width: 50%; height: 50%; }
+.chip svg { width: 70%; height: 70%; }
+
+/* Challenges */
+.panel-note { font-size: 0.875rem; color: #8b90a0; padding-bottom: 0.6rem; }
+.active-ch { min-height: 1.4em; font-size: 0.95rem; font-weight: 600; color: #ff9f1a; }
+.swatch.hidden { display: none; }
+
+/* Moving shapes: the board shrinks and drifts around the arena */
+.arena { position: relative; }
+.mover { display: flex; justify-content: center; }
+.arena.moving .mover { position: absolute; left: 0; top: 0; will-change: transform; }
+.arena.moving #board { width: min(62vw, 44vh, 340px); }
+
+/* Themed background (crossfades between worlds) */
+#bg { position: fixed; inset: 0; z-index: 0; }
+.bg-layer { position: absolute; inset: 0; opacity: 0; transition: opacity 0.5s; }
+.bg-layer.in { opacity: 1; }
+.bg-layer svg, .world-preview svg.scene-svg { width: 100%; height: 100%; display: block; }
+/* gentle shade over bright themes so white text stays readable */
+.bg-layer.themed::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(rgba(8, 10, 16, 0.15), rgba(8, 10, 16, 0.4));
+}
+/* phones crop the scene to its centre, where the brightest parts sit: shade more */
+@media (max-width: 760px) {
+  .bg-layer.themed::after { background: linear-gradient(rgba(8, 10, 16, 0.3), rgba(8, 10, 16, 0.6)); }
+}
+.screen { z-index: 1; }
+/* dark disc behind the board on themed worlds, so every colour reads clearly */
+.plate { fill: rgba(10, 12, 18, 0.62); display: none; }
+body.themed .plate { display: inline; }
+
+/* World select */
+.world-card {
+  width: min(560px, 100%);
+  display: flex; flex-direction: column; gap: 1rem;
+}
+.world-stage { position: relative; }
+.world-preview {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.12);
+  touch-action: pan-y;
+}
+.world-preview .scene { position: absolute; inset: 0; }
+.world-preview .mini {
+  position: absolute; left: 50%; top: 50%;
+  height: 72%; aspect-ratio: 1; transform: translate(-50%, -50%);
+}
+.world-preview .mini .orb-mini { transition: fill 0.15s; }
+.world-preview.enter-next { animation: enterNext 0.32s ease-out; }
+.world-preview.enter-prev { animation: enterPrev 0.32s ease-out; }
+@keyframes enterNext { from { opacity: 0; transform: translateX(40px) scale(0.97); } }
+@keyframes enterPrev { from { opacity: 0; transform: translateX(-40px) scale(0.97); } }
+
+.arrow {
+  position: absolute; top: 50%; z-index: 2;
+  width: 52px; height: 52px; margin-top: -26px;
+  border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 17, 23, 0.6);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  display: grid; place-items: center; cursor: pointer; color: #fff;
+  transition: transform 0.12s, background 0.15s, opacity 0.15s;
+}
+.arrow svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.arrow:hover:not(:disabled) { background: rgba(15, 17, 23, 0.85); }
+.arrow:active:not(:disabled) { transform: scale(0.92); }
+.arrow:disabled { opacity: 0; pointer-events: none; }
+.arrow:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.arrow.prev { left: -76px; }
+.arrow.next { right: -76px; }
+@media (max-width: 760px) {
+  .arrow.prev { left: 10px; }
+  .arrow.next { right: 10px; }
+}
+
+.world-info { display: flex; flex-direction: column; gap: 0.25rem; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5); }
+.world-num { font-size: 0.85rem; font-weight: 700; color: rgba(255, 255, 255, 0.7); }
+.world-name { font-size: clamp(1.8rem, 7vw, 2.6rem); line-height: 1.05; }
+.world-desc { color: rgba(255, 255, 255, 0.8); }
+
+.dots { display: flex; gap: 0.5rem; }
+.dots button {
+  width: 10px; height: 10px; padding: 0; border-radius: 5px; border: 0;
+  background: rgba(255, 255, 255, 0.35); cursor: pointer; transition: width 0.2s, background 0.2s;
+}
+.dots button[aria-current="true"] { width: 28px; background: #fff; }
+/* a bigger hit area around each small dot */
+.dots button { position: relative; }
+.dots button::before { content: ""; position: absolute; inset: -12px -4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .world-preview.enter-next, .world-preview.enter-prev { animation: none; }
+  .bg-layer { transition: none; }
+}
+
+/* On the world picker, soften the big background so the crisp card and its text stand out */
+#bg { transition: filter 0.4s, transform 0.4s; }
+body.picking #bg { filter: blur(6px) brightness(0.75); transform: scale(1.04); }
+
+/* Centre each screen when it fits, scroll when the window is too short (e.g. a small embedded viewer) */
+.screen { justify-content: flex-start; overflow-y: auto; }
+.screen > :first-child { margin-top: auto; }
+.screen > :last-child { margin-bottom: auto; }
+#screen-game { justify-content: space-between; overflow: hidden; }
+#screen-game > * { margin-top: 0; margin-bottom: 0; }
+</style>
+</head>
+<body>
+  <div id="bg" aria-hidden="true"></div>
+  <!-- Main menu -->
+  <section id="screen-menu" class="screen active">
+    <h1 class="title">Colour<br><span>Match</span></h1>
+    <div class="menu-buttons">
+      <button class="btn btn-primary" data-go="worlds">Play</button>
+      <button class="btn" data-go="options">Options</button>
+    </div>
+  </section>
+
+  <!-- Options (placeholder for future settings) -->
+  <section id="screen-options" class="screen scroll-screen">
+    <div class="options-wrap">
+      <h2>Options</h2>
+
+      <div class="panel">
+        <h3 class="group">Sound</h3>
+        <div class="setting" data-key="sound">
+          <div class="setting-text">
+            <span class="setting-name" id="lbl-sound">Sound effects</span>
+            <span class="setting-desc">Ticks, hits, misses and the win fanfare</span>
+          </div>
+          <button class="switch" id="opt-sound" role="switch" aria-checked="true" aria-labelledby="lbl-sound"><span class="knob"></span></button>
+        </div>
+        <div class="setting" id="row-volume">
+          <div class="setting-text">
+            <label class="setting-name" for="opt-vol">Volume</label>
+            <span class="setting-desc" id="vol-val">60%</span>
+          </div>
+          <input type="range" id="opt-vol" class="slider" min="0" max="100" step="5" value="60">
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 class="group">Accessibility</h3>
+        <div class="setting" data-key="colourblind">
+          <div class="setting-text">
+            <span class="setting-name" id="lbl-cb">Colourblind mode</span>
+            <span class="setting-desc">Gives every colour its own shape, so you can play by shape alone</span>
+          </div>
+          <button class="switch" id="opt-cb" role="switch" aria-checked="false" aria-labelledby="lbl-cb"><span class="knob"></span></button>
+        </div>
+        <div class="preview" aria-hidden="true">
+          <span class="preview-label">Preview</span>
+          <div id="cb-preview" class="preview-row"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 class="group">Challenges</h3>
+        <p class="panel-note">Mix and match. Turn on as many as you dare.</p>
+        <div id="challenge-list"></div>
+      </div>
+
+      <button class="btn btn-wide" data-go="menu">Back</button>
+    </div>
+  </section>
+
+  <!-- World selection -->
+  <section id="screen-worlds" class="screen">
+    <h2>Choose a world</h2>
+    <div class="world-card" id="world-card">
+      <div class="world-stage">
+        <button class="arrow prev" id="wld-prev" aria-label="Previous world">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <div class="world-preview" id="world-preview"></div>
+        <button class="arrow next" id="wld-next" aria-label="Next world">
+          <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+      <div class="world-info">
+        <span class="world-num" id="world-num">World 1</span>
+        <h3 class="world-name" id="world-name">Classic</h3>
+        <p class="world-desc" id="world-desc"></p>
+      </div>
+    </div>
+    <div class="dots" id="world-dots"></div>
+    <div class="row">
+      <button class="btn" data-go="menu">Back</button>
+      <button class="btn btn-primary" id="btn-world">Choose world</button>
+    </div>
+  </section>
+
+  <!-- Colour selection -->
+  <section id="screen-select" class="screen">
+    <h2>Pick your colour</h2>
+    <div id="swatches" class="swatches" role="radiogroup" aria-label="Colours"></div>
+    <p id="active-ch" class="active-ch"></p>
+    <div class="row">
+      <button class="btn" data-go="worlds">Back</button>
+      <button id="btn-start" class="btn btn-primary" disabled>Start</button>
+    </div>
+  </section>
+
+  <!-- Game -->
+  <section id="screen-game" class="screen">
+    <div class="game-top">
+      <button class="btn btn-small" id="btn-quit">&larr; Quit</button>
+      <div class="target">Tap on <span id="target-chip" class="chip"></span></div>
+    </div>
+    <div class="arena" id="arena">
+      <div class="mover" id="mover">
+        <svg id="board" viewBox="-100 -100 200 200" aria-label="Game board">
+          <circle class="plate" r="97"></circle>
+          <g id="segments"></g>
+          <path id="orb"></path>
+          <path id="orb-symbol" class="symbol" fill-rule="evenodd"></path>
+        </svg>
+      </div>
+    </div>
+    <p id="hint" class="muted hint">Tap the circle when it shows your colour</p>
+  </section>
+
+  <!-- Win -->
+  <section id="screen-win" class="screen">
+    <h2 class="win-title">You win!</h2>
+    <p class="muted" id="win-text">Six in a row without a mistake.</p>
+    <div class="menu-buttons">
+      <button class="btn btn-primary" id="btn-again">Play again</button>
+      <button class="btn" data-go="select">Change colour</button>
+      <button class="btn" data-go="worlds">Change world</button>
+      <button class="btn" data-go="menu">Main menu</button>
+    </div>
+  </section>
+
+  <script>
+// World themes. Each scene is an SVG string drawn on a 1600x900 canvas that is
+// cropped to fill any screen (preserveAspectRatio slice), so the same artwork
+// serves as the full-screen background and the small preview on the world card.
+window.CM_WORLDS = (() => {
+  'use strict';
+
+  // Seeded random numbers so a scene looks the same every time it is drawn.
+  const rng = (seed) => () => {
+    seed |= 0; seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const f = (n) => n.toFixed(1);
+  const pts = (list) => 'M' + list.map(([x, y]) => `${f(x)} ${f(y)}`).join(' L') + ' Z';
+  const wrap = (defs, body) =>
+    `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${defs}</defs>${body}</svg>`;
+
+  // ---- Classic: the original dark look -----------------------------------
+  function classic() {
+    return wrap(
+      `<radialGradient id="cl-g" cx="50%" cy="45%" r="65%">
+         <stop offset="0" stop-color="#1a1e2b"/><stop offset="1" stop-color="#0f1117"/>
+       </radialGradient>`,
+      `<rect width="1600" height="900" fill="url(#cl-g)"/>`);
+  }
+
+  // ---- Forest: misty pine forest at dusk with fireflies -------------------
+  function pine(x, base, h) {
+    const w = h * 0.42;
+    // trunk drawn clockwise like the tiers, so overlaps fill instead of cutting holes
+    let d = `M${f(x - w * 0.05)} ${f(base)} v${f(-h * 0.2)} h${f(w * 0.1)} v${f(h * 0.2)} Z`;
+    for (let t = 0; t < 4; t++) {
+      const top = base - h + t * h * 0.2;
+      const bottom = top + h * 0.36;
+      const hw = w * (0.22 + t * 0.12);
+      d += ` M${f(x)} ${f(top)} L${f(x + hw)} ${f(bottom)} L${f(x - hw)} ${f(bottom)} Z`;
+    }
+    return d;
+  }
+  // Snow resting on the top of each tier of a pine.
+  function pineSnow(x, base, h) {
+    const w = h * 0.42;
+    let d = '';
+    for (let t = 0; t < 4; t++) {
+      const top = base - h + t * h * 0.2;
+      const tier = h * 0.36;
+      const hw = w * (0.22 + t * 0.12);
+      d += ` M${f(x)} ${f(top)} L${f(x + hw * 0.62)} ${f(top + tier * 0.62)} L${f(x + hw * 0.25)} ${f(top + tier * 0.5)}` +
+           ` L${f(x)} ${f(top + tier * 0.6)} L${f(x - hw * 0.3)} ${f(top + tier * 0.48)} L${f(x - hw * 0.62)} ${f(top + tier * 0.62)} Z`;
+    }
+    return d;
+  }
+  function treeLayer(r, base, minH, maxH, count, fill, snow) {
+    let d = '', s = '';
+    for (let i = 0; i < count; i++) {
+      const x = (i + r() * 0.8) * (1700 / count) - 50;
+      const b = base + r() * 30, h = minH + r() * (maxH - minH);
+      d += pine(x, b, h);
+      if (snow) s += pineSnow(x, b, h);
+    }
+    return `<path d="${d}" fill="${fill}"/>` + (snow ? `<path d="${s}" fill="${snow}"/>` : '');
+  }
+  function forest() {
+    const r = rng(7);
+    const mist = (y, h) => `<rect y="${y}" width="1600" height="${h}" fill="url(#fo-mist)"/>`;
+    let flies = '';
+    for (let i = 0; i < 34; i++) {
+      const x = r() * 1600, y = 430 + r() * 440, s = 7 + r() * 10;
+      flies += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(s)}" fill="url(#fo-fly)"/><circle cx="${f(x)}" cy="${f(y)}" r="1.8" fill="#fff6c2"/>`;
+    }
+    let ridge = 'M0 560';
+    for (let x = 0; x <= 1600; x += 80) ridge += ` L${x} ${f(470 + Math.sin(x / 170) * 40 + r() * 35)}`;
+    ridge += ' L1600 900 L0 900 Z';
+    return wrap(
+      `<linearGradient id="fo-sky" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0" stop-color="#0b1f1c"/><stop offset=".45" stop-color="#1d4a3c"/>
+         <stop offset=".75" stop-color="#5f9a6e"/><stop offset="1" stop-color="#a8c98a"/>
+       </linearGradient>
+       <linearGradient id="fo-mist" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0" stop-color="#e8f5e0" stop-opacity="0"/>
+         <stop offset=".5" stop-color="#e8f5e0" stop-opacity=".16"/>
+         <stop offset="1" stop-color="#e8f5e0" stop-opacity="0"/>
+       </linearGradient>
+       <radialGradient id="fo-moon"><stop offset="0" stop-color="#f3f0cf" stop-opacity=".55"/><stop offset="1" stop-color="#f3f0cf" stop-opacity="0"/></radialGradient>
+       <radialGradient id="fo-fly"><stop offset="0" stop-color="#ffe98a" stop-opacity=".85"/><stop offset="1" stop-color="#ffe98a" stop-opacity="0"/></radialGradient>`,
+      `<rect width="1600" height="900" fill="url(#fo-sky)"/>
+       <circle cx="1240" cy="170" r="170" fill="url(#fo-moon)"/>
+       <circle cx="1240" cy="170" r="52" fill="#f3f0cf"/>
+       <path d="${ridge}" fill="#3f7458" opacity=".7"/>
+       ${treeLayer(r, 640, 150, 260, 30, '#2a5a44')}
+       ${mist(520, 180)}
+       ${treeLayer(r, 740, 230, 360, 20, '#183d2e')}
+       ${mist(620, 200)}
+       ${treeLayer(r, 900, 330, 520, 12, '#0a2118')}
+       <rect y="870" width="1600" height="30" fill="#07160f"/>
+       ${flies}`);
+  }
+
+  // ---- Sunset: sun sinking into the sea between hills ---------------------
+  function sunset() {
+    const r = rng(11);
+    let clouds = '';
+    for (let i = 0; i < 9; i++) {
+      const y = 150 + r() * 320;
+      clouds += `<ellipse cx="${f(r() * 1600)}" cy="${f(y)}" rx="${f(150 + r() * 220)}" ry="${f(10 + r() * 16)}" fill="${y < 300 ? '#c4508c' : '#ff9a7a'}" opacity=".55"/>`;
+    }
+    let glints = '';
+    for (let y = 612; y < 900; y += 14) {
+      const k = (y - 600) / 300;
+      const w = 260 * (1 - k * 0.55) * (0.5 + r() * 0.6);
+      glints += `<rect x="${f(800 - w / 2 + (r() - 0.5) * 40)}" y="${y}" width="${f(w)}" height="4" rx="2" fill="#ffd08a" opacity="${f(0.75 - k * 0.6)}"/>`;
+    }
+    let birds = '';
+    for (let i = 0; i < 6; i++) {
+      const x = 380 + r() * 420, y = 230 + r() * 140, s = 8 + r() * 8;
+      birds += `M${f(x)} ${f(y)} q${f(s)} ${f(-s * 0.8)} ${f(s * 2)} 0 q${f(s)} ${f(-s * 0.8)} ${f(s * 2)} 0 `;
+    }
+    return wrap(
+      `<linearGradient id="su-sky" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0" stop-color="#24154f"/><stop offset=".3" stop-color="#6b2a85"/>
+         <stop offset=".55" stop-color="#d9456b"/><stop offset=".8" stop-color="#ff8a55"/>
+         <stop offset="1" stop-color="#ffc56a"/>
+       </linearGradient>
+       <linearGradient id="su-sea" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0" stop-color="#7a3a72"/><stop offset="1" stop-color="#1c0f33"/>
+       </linearGradient>
+       <linearGradient id="su-sun" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0" stop-color="#fff3b8"/><stop offset="1" stop-color="#ffab45"/>
+       </linearGradient>
+       <radialGradient id="su-glow"><stop offset="0" stop-color="#ffd27a" stop-opacity=".7"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>`,
+      `<rect width="1600" height="600" fill="url(#su-sky)"/>
+       <circle cx="800" cy="575" r="430" fill="url(#su-glow)"/>
+       ${clouds}
+       <circle cx="800" cy="575" r="135" fill="url(#su-sun)"/>
+       <rect y="600" width="1600" height="300" fill="url(#su-sea)"/>
+       ${glints}
+       <path d="M0 470 C120 430 260 440 360 500 S520 590 600 606 L0 606 Z" fill="#2a1240"/>
+       <path d="M1600 420 C1460 400 1330 450 1240 520 S1080 595 1000 606 L1600 606 Z" fill="#2a1240"/>
+       <path d="M0 540 C90 520 180 540 260 606 L0 606 Z" fill="#1b0a2c"/>
+       <path d="M1600 500 C1500 500 1400 560 1350 606 L1600 606 Z" fill="#1b0a2c"/>
+       <path d="${birds}" fill="none" stroke="#2a1240" stroke-width="3" stroke-linecap="round"/>`);
+  }
+
+  // ---- Snow: snowy peaks and pines under falling snow ---------------------
+  function mountain(px, py, bw, base, fill) {
+    const h = base - py;
+    const cap = [[px, py], [px + bw * 0.32, py + h * 0.32], [px + bw * 0.16, py + h * 0.4], [px + bw * 0.04, py + h * 0.33],
+      [px - bw * 0.12, py + h * 0.42], [px - bw * 0.22, py + h * 0.34], [px - bw * 0.32, py + h * 0.32]];
+    return `<path d="M${px - bw} ${base} L${px} ${py} L${px + bw} ${base} Z" fill="${fill}"/>` +
+      `<path d="M${px} ${py} L${px + bw} ${base} L${px} ${base} Z" fill="#0d1f3a" opacity=".18"/>` +
+      `<path d="${pts(cap)}" fill="#eef5fc"/>`;
+  }
+  function snow() {
+    const r = rng(23);
+    let flakes = '';
+    for (let i = 0; i < 140; i++) {
+      const s = r() < 0.15 ? 3 + r() * 3 : 1.2 + r() * 2;
+      flakes += `<circle cx="${f(r() * 1600)}" cy="${f(r() * 900)}" r="${f(s)}" fill="#fff" opacity="${f(0.45 + r() * 0.5)}"/>`;
+    }
+    let stars = '';
+    for (let i = 0; i < 40; i++) stars += `<circle cx="${f(r() * 1600)}" cy="${f(r() * 280)}" r="${f(0.8 + r() * 1.4)}" fill="#fff" opacity="${f(0.3 + r() * 0.5)}"/>`;
+    return wrap(
+      `<linearGradient id="sn-sky" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0" stop-color="#16264a"/><stop offset=".45" stop-color="#3c5f95"/>
+         <stop offset=".8" stop-color="#8fb3dc"/><stop offset="1" stop-color="#c9ddf2"/>
+       </linearGradient>
+       <linearGradient id="sn-ground" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0" stop-color="#f4f8fd"/><stop offset="1" stop-color="#c5d7ec"/>
+       </linearGradient>`,
+      `<rect width="1600" height="900" fill="url(#sn-sky)"/>
+       ${stars}
+       ${mountain(260, 300, 420, 680, '#7f9cc4')}
+       ${mountain(1320, 260, 460, 680, '#7f9cc4')}
+       ${mountain(760, 340, 380, 680, '#6a89b4')}
+       ${mountain(1020, 400, 300, 680, '#5d7ca8')}
+       ${treeLayer(r, 690, 120, 200, 26, '#2c4f6b', '#e3eef9')}
+       <path d="M0 700 C300 670 520 720 800 690 S1300 670 1600 700 L1600 900 L0 900 Z" fill="#dbe7f5"/>
+       ${treeLayer(r, 800, 220, 340, 14, '#1b3a52', '#f1f7fd')}
+       <path d="M0 800 C260 760 560 830 860 790 S1340 760 1600 800 L1600 900 L0 900 Z" fill="url(#sn-ground)"/>
+       ${flakes}`);
+  }
+
+  const cache = {};
+  const scene = (key, draw) => () => (cache[key] ??= draw());
+  return [
+    { key: 'classic', name: 'Classic', desc: 'The original. Just you and the colours.', scene: scene('classic', classic) },
+    { key: 'forest',  name: 'Forest',  desc: 'Misty pines at dusk, lit by fireflies.',   scene: scene('forest', forest) },
+    { key: 'sunset',  name: 'Sunset',  desc: 'The sun sinks into the sea.',               scene: scene('sunset', sunset) },
+    { key: 'snow',    name: 'Snow',    desc: 'Snowy peaks and pines under falling snow.', scene: scene('snow', snow) },
+  ];
+})();
+</script>
+  <script>
+(() => {
+  'use strict';
+
+  // ---- Colours ------------------------------------------------------------
+  // `extra` colours only appear with the Colour chaos challenge.
+  // `dark` colours get a light symbol so it stays visible in colourblind mode.
+  const COLOURS = [
+    { name: 'Red',      hex: '#ff3b3b', shape: 'triangle' },
+    { name: 'Blue',     hex: '#2f5bff', shape: 'square' },
+    { name: 'Green',    hex: '#14a83c', shape: 'plus' },
+    { name: 'Yellow',   hex: '#ffe600', shape: 'star' },
+    { name: 'Orange',   hex: '#ff8c1a', shape: 'diamond' },
+    { name: 'Purple',   hex: '#9b3bff', shape: 'cross' },
+    { name: 'Pink',     hex: '#ff5fc1', shape: 'heart' },
+    { name: 'Cyan',     hex: '#1ad9ff', shape: 'ring' },
+    { name: 'Lime',     hex: '#a8ff2e', shape: 'hexagon' },
+    { name: 'White',    hex: '#ffffff', shape: 'bars' },
+    { name: 'Magenta',  hex: '#e000e0', shape: 'moon',      extra: true },
+    { name: 'Teal',     hex: '#00a090', shape: 'arrow',     extra: true },
+    { name: 'Brown',    hex: '#8b5a2b', shape: 'tee',       extra: true, dark: true },
+    { name: 'Gold',     hex: '#c9a000', shape: 'bolt',      extra: true },
+    { name: 'Coral',    hex: '#ff7a66', shape: 'half',      extra: true },
+    { name: 'Lavender', hex: '#c4a8ff', shape: 'dots',      extra: true },
+    { name: 'Mint',     hex: '#7dffcc', shape: 'hourglass', extra: true },
+    { name: 'Sky',      hex: '#7cc4ff', shape: 'chevron',   extra: true },
+    { name: 'Maroon',   hex: '#9a1b3d', shape: 'pentagon',  extra: true, dark: true },
+    { name: 'Grey',     hex: '#8c8c8c', shape: 'dot',       extra: true },
+  ];
+
+  // Colourblind symbols: SVG paths drawn in a box from -20 to 20.
+  const pts = (list) => 'M' + list.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join(' L') + ' Z';
+  const poly = (n, r, rot = -90) => pts(Array.from({ length: n }, (_, i) => {
+    const a = (rot + i * 360 / n) * Math.PI / 180;
+    return [r * Math.cos(a), r * Math.sin(a)];
+  }));
+  const star = pts(Array.from({ length: 10 }, (_, i) => {
+    const r = i % 2 ? 8 : 20, a = (-90 + i * 36) * Math.PI / 180;
+    return [r * Math.cos(a), r * Math.sin(a)];
+  }));
+  const circ = (cx, r) => `M${cx - r} 0 A${r} ${r} 0 1 1 ${cx + r} 0 A${r} ${r} 0 1 1 ${cx - r} 0 Z`;
+  const SHAPES = {
+    triangle:  'M0 -17 L19 16 L-19 16 Z',
+    square:    'M-15 -15 H15 V15 H-15 Z',
+    plus:      'M-6 -19 H6 V-6 H19 V6 H6 V19 H-6 V6 H-19 V-6 H-6 Z',
+    star,
+    diamond:   poly(4, 20),
+    cross:     'M-15 -7 L-7 -15 L0 -8 L7 -15 L15 -7 L8 0 L15 7 L7 15 L0 8 L-7 15 L-15 7 L-8 0 Z',
+    heart:     'M0 17 C-24 2 -20 -18 -8 -17 C-3 -17 0 -12 0 -9 C0 -12 3 -17 8 -17 C20 -18 24 2 0 17 Z',
+    ring:      circ(0, 19) + ' ' + circ(0, 10),
+    hexagon:   poly(6, 19, 0),
+    bars:      'M-17 -17 H-7 V17 H-17 Z M-5 -17 H5 V17 H-5 Z M7 -17 H17 V17 H7 Z',
+    moon:      'M6 -18 A19 19 0 1 0 6 18 A14 14 0 1 1 6 -18 Z',
+    arrow:     'M0 -19 L17 0 H7 V19 H-7 V0 H-17 Z',
+    tee:       'M-18 -17 H18 V-7 H5 V18 H-5 V-7 H-18 Z',
+    bolt:      'M4 -20 L-13 3 H-1 L-5 20 L13 -4 H1 Z',
+    half:      'M-19 7 A19 19 0 0 1 19 7 Z',
+    dots:      circ(-9, 7) + ' ' + circ(9, 7),
+    hourglass: 'M-16 -17 H16 L0 0 L16 17 H-16 L0 0 Z',
+    chevron:   'M-18 2 L0 -14 L18 2 V14 L0 -2 L-18 14 Z',
+    pentagon:  poly(5, 20),
+    dot:       circ(0, 9),
+  };
+  const symbolFill = (c) => (c.dark ? 'rgba(255,255,255,0.75)' : 'rgba(0,0,0,0.6)');
+  const symbolSvg = (i) =>
+    `<svg viewBox="-20 -20 40 40" aria-hidden="true"><path class="symbol" fill-rule="evenodd" style="fill:${symbolFill(COLOURS[i])}" d="${SHAPES[COLOURS[i].shape]}"/></svg>`;
+
+  // Shapes of the thing you tap, in board units (ring of bars sits at radius 82).
+  const ORB_SHAPES = {
+    circle:   { d: 'M-60 0 A60 60 0 1 1 60 0 A60 60 0 1 1 -60 0 Z', stroke: 0, symbolScale: 1.6 },
+    // Equilateral triangle centred on its centroid; a round stroke softens the corners.
+    triangle: { d: 'M0 -60 L51.96 30 L-51.96 30 Z', stroke: 14, symbolScale: 1.0 },
+  };
+
+  // ---- Challenges ---------------------------------------------------------
+  const CHALLENGES = [
+    { key: 'nightmare', name: 'Nightmare',     desc: 'Colours cycle twice as fast.' },
+    { key: 'triangle',  name: 'Triangle',      desc: 'Swaps the circle for a triangle.' },
+    { key: 'chaos',     name: 'Colour chaos',  desc: 'Adds 10 extra colours.' },
+    { key: 'moving',    name: 'Moving shapes', desc: 'The shape drifts around the screen.' },
+    { key: 'marathon',  name: 'Marathon',      desc: 'Fill 12 bars in a row instead of 6.' },
+  ];
+
+  // ---- Timing -------------------------------------------------------------
+  // Chance the next colour is the player's grows the longer it hasn't shown:
+  // no fixed rhythm to learn, but no long unfair droughts either.
+  const BASE_CHANCE = 0.1;
+  const CHANCE_STEP = 0.07;
+  const SPEEDUP = 0.8;      // interval multiplier per successful match
+  const SPEED_STEPS = 5;    // speed rises for the first 5 hits, so bar 6 onwards is top speed
+  const GRACE_MS = 70;      // tolerance for a tap that lands just after a change
+  // Normal:    900 720 576 461 369 295 ms per colour.
+  // Nightmare: 450 360 288 230 184 170 ms (floored at 170: with the grace window that leaves
+  //            ~240 ms to see the colour and tap, near the limit of human reaction time).
+  const SPEEDS = {
+    normal:    { start: 900, floor: 280 },
+    nightmare: { start: 450, floor: 170 },
+  };
+  const MOVE_SPEED = 0.35;  // Moving shapes: board widths per second
+
+  // ---- Settings -----------------------------------------------------------
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } },
+  };
+  const settings = {
+    sound: true,
+    volume: 0.6,
+    colourblind: store.get('cm-colourblind') === '1',
+    challenges: Object.fromEntries(CHALLENGES.map((c) => [c.key, false])),
+  };
+  try {
+    const saved = JSON.parse(store.get('cm-settings') || '{}');
+    const { challenges, ...rest } = saved;
+    Object.assign(settings, rest);
+    Object.assign(settings.challenges, challenges);
+  } catch { /* ignore bad data */ }
+  const save = () => store.set('cm-settings', JSON.stringify(settings));
+  const ch = settings.challenges;
+
+  // ---- State --------------------------------------------------------------
+  let selected = null;      // index into COLOURS
+  let palette = [];         // indices in play this round
+  let current = -1;
+  let previous = -1;
+  let changedAt = 0;
+  let sinceTarget = 0;
+  let hits = 0;
+  let goal = 6;
+  let speed = SPEEDS.normal;
+  let interval = speed.start;
+  let timer = null;
+  let running = false;
+
+  // ---- DOM ----------------------------------------------------------------
+  const $ = (s) => document.querySelector(s);
+  const screens = document.querySelectorAll('.screen');
+  const swatchWrap = $('#swatches');
+  const btnStart = $('#btn-start');
+  const orb = $('#orb');
+  const orbSymbol = $('#orb-symbol');
+  const board = $('#board');
+  const arena = $('#arena');
+  const mover = $('#mover');
+  const segGroup = $('#segments');
+  const hint = $('#hint');
+  const chip = $('#target-chip');
+
+  // ---- Sound (synthesised with Web Audio, no files needed) ---------------
+  let actx = null, master = null;
+  function audio() {
+    if (!settings.sound || settings.volume <= 0) return null;
+    try {
+      if (!actx) {
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+        master = actx.createGain();
+        master.connect(actx.destination);
+      }
+      if (actx.state === 'suspended') actx.resume();
+      master.gain.value = settings.volume;
+      return actx;
+    } catch { return null; }
+  }
+  function tone(freq, dur, { type = 'sine', vol = 0.3, delay = 0, slideTo = 0 } = {}) {
+    const a = audio();
+    if (!a) return;
+    const t = a.currentTime + delay;
+    const o = a.createOscillator();
+    const g = a.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + dur + 0.03);
+  }
+  const sfx = {
+    // Same tick for every colour on purpose: a per-colour pitch would let players play by ear.
+    tick: () => tone(1200, 0.035, { type: 'triangle', vol: 0.1 }),
+    // Chime that climbs with the streak (capped so a 12-bar marathon doesn't get shrill).
+    hit: (n) => {
+      const base = 523.25 * 2 ** (Math.min(n - 1, 8) * 2 / 12);
+      tone(base, 0.12, { vol: 0.32 });
+      tone(base * 1.5, 0.22, { vol: 0.28, delay: 0.07 });
+    },
+    miss: () => {
+      tone(240, 0.38, { type: 'sawtooth', vol: 0.16, slideTo: 80 });
+      tone(120, 0.38, { type: 'square', vol: 0.07, slideTo: 60 });
+    },
+    win: () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+      tone(f, i === 3 ? 0.6 : 0.16, { type: 'triangle', vol: 0.3, delay: i * 0.11 })),
+    ui: () => tone(700, 0.05, { vol: 0.12 }),
+  };
+
+  // ---- Worlds -------------------------------------------------------------
+  const WORLDS = window.CM_WORLDS;
+  let browsing = Math.min(Math.max(0, (settings.world ?? settings.level) | 0), WORLDS.length - 1); // card on show
+  let world = browsing;                                                         // world being played
+
+  // Full-screen themed background, crossfaded when it changes.
+  const bg = $('#bg');
+  let bgShown = -1;
+  function setBackground(i) {
+    if (bgShown === i) return;
+    bgShown = i;
+    const layer = document.createElement('div');
+    layer.className = 'bg-layer';
+    if (i !== 0) layer.classList.add('themed');
+    layer.innerHTML = WORLDS[i].scene();
+    const old = [...bg.children];
+    bg.appendChild(layer);
+    requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add('in')));
+    setTimeout(() => old.forEach((o) => o.remove()), 600);
+  }
+
+  // Small board drawn over the world preview; its circle cycles colours.
+  const miniBoard = (() => {
+    const r = 82, gap = 14, span = 60;
+    const segs = Array.from({ length: 6 }, (_, i) => {
+      const a1 = (-90 + i * span + gap / 2) * Math.PI / 180;
+      const a2 = (-90 + (i + 1) * span - gap / 2) * Math.PI / 180;
+      const fill = i < 2 ? COLOURS[3].hex : '#2a2e3b';
+      return `<path d="M ${f2(r * Math.cos(a1))} ${f2(r * Math.sin(a1))} A ${r} ${r} 0 0 1 ${f2(r * Math.cos(a2))} ${f2(r * Math.sin(a2))}" fill="none" stroke="${fill}" stroke-width="11" stroke-linecap="round"/>`;
+    }).join('');
+    return `<svg class="mini" viewBox="-100 -100 200 200" aria-hidden="true">
+      <circle r="97" fill="rgba(10,12,18,0.62)"/>${segs}
+      <circle class="orb-mini" r="60" fill="${COLOURS[0].hex}"/></svg>`;
+  })();
+  function f2(n) { return n.toFixed(2); }
+
+  const preview = $('#world-preview');
+  let previewTimer = null;
+  function renderWorlds(dir) {
+    const L = WORLDS[browsing];
+    preview.innerHTML = `<div class="scene">${L.scene().replace('<svg ', '<svg class="scene-svg" ')}</div>${miniBoard}`;
+    preview.setAttribute('aria-label', `${L.name} preview`);
+    if (dir) {
+      preview.classList.remove('enter-next', 'enter-prev');
+      void preview.offsetWidth;
+      preview.classList.add(dir > 0 ? 'enter-next' : 'enter-prev');
+    }
+    $('#world-num').textContent = `World ${browsing + 1} of ${WORLDS.length}`;
+    $('#world-name').textContent = L.name;
+    $('#world-desc').textContent = L.desc;
+    $('#wld-prev').disabled = browsing === 0;
+    $('#wld-next').disabled = browsing === WORLDS.length - 1;
+    $('#world-dots').innerHTML = WORLDS.map((l, i) =>
+      `<button aria-label="World ${i + 1}: ${l.name}" aria-current="${i === browsing}" data-i="${i}"></button>`).join('');
+    setBackground(browsing);
+  }
+  function goWorld(i) {
+    if (i < 0 || i >= WORLDS.length || i === browsing) return;
+    const dir = i > browsing ? 1 : -1;
+    browsing = i;
+    sfx.ui();
+    renderWorlds(dir);
+  }
+  function startPreviewCycle() {
+    clearInterval(previewTimer);
+    let k = 0;
+    previewTimer = setInterval(() => {
+      const o = preview.querySelector('.orb-mini');
+      if (o) o.setAttribute('fill', COLOURS[(k = (k + 1) % 10)].hex);
+    }, 650);
+  }
+
+  $('#wld-prev').addEventListener('click', () => goWorld(browsing - 1));
+  $('#wld-next').addEventListener('click', () => goWorld(browsing + 1));
+  $('#world-dots').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) goWorld(+b.dataset.i);
+  });
+  // Swipe left/right on the preview.
+  let swipeX = null;
+  preview.addEventListener('pointerdown', (e) => { swipeX = e.clientX; });
+  preview.addEventListener('pointerup', (e) => {
+    if (swipeX === null) return;
+    const dx = e.clientX - swipeX;
+    swipeX = null;
+    if (Math.abs(dx) > 40) goWorld(browsing + (dx < 0 ? 1 : -1));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (!$('#screen-worlds').classList.contains('active')) return;
+    if (e.key === 'ArrowLeft') goWorld(browsing - 1);
+    if (e.key === 'ArrowRight') goWorld(browsing + 1);
+  });
+  $('#btn-world').addEventListener('click', () => {
+    world = browsing;
+    settings.world = world;
+    save();
+    sfx.ui();
+    show('select');
+  });
+
+  // ---- Navigation ---------------------------------------------------------
+  function show(name) {
+    if (name === 'select') renderSelect();
+    if (name === 'worlds') { renderWorlds(0); startPreviewCycle(); } else clearInterval(previewTimer);
+    // Menu and options use the classic look; everything after choosing a world uses its theme.
+    const themeOf = { worlds: browsing, select: world, game: world, win: world };
+    const t = themeOf[name] ?? 0;
+    setBackground(t);
+    document.body.classList.toggle('themed', t !== 0);
+    document.body.classList.toggle('picking', name === 'worlds');
+    screens.forEach((s) => s.classList.toggle('active', s.id === 'screen-' + name));
+  }
+  document.querySelectorAll('[data-go]').forEach((b) =>
+    b.addEventListener('click', () => { stop(); sfx.ui(); show(b.dataset.go); }));
+
+  // ---- Options screen -----------------------------------------------------
+  $('#challenge-list').innerHTML = CHALLENGES.map((c) => `
+    <div class="setting" data-key="ch:${c.key}">
+      <div class="setting-text">
+        <span class="setting-name" id="lbl-${c.key}">${c.name}</span>
+        <span class="setting-desc">${c.desc}</span>
+      </div>
+      <button class="switch" role="switch" aria-checked="false" aria-labelledby="lbl-${c.key}"><span class="knob"></span></button>
+    </div>`).join('');
+  $('#cb-preview').innerHTML = COLOURS.filter((c) => !c.extra).map((c, i) =>
+    `<span style="background:${c.hex}">${symbolSvg(i)}</span>`).join('');
+
+  const optVol = $('#opt-vol');
+  const getKey = (k) => (k.startsWith('ch:') ? ch[k.slice(3)] : settings[k]);
+  function setKey(k, v) {
+    if (k.startsWith('ch:')) ch[k.slice(3)] = v; else settings[k] = v;
+  }
+
+  function renderOptions() {
+    document.querySelectorAll('.setting[data-key]').forEach((row) =>
+      row.querySelector('.switch').setAttribute('aria-checked', String(!!getKey(row.dataset.key))));
+    document.body.classList.toggle('cb', settings.colourblind);
+    const pct = Math.round(settings.volume * 100);
+    optVol.value = pct;
+    optVol.style.setProperty('--fill', pct + '%');
+    $('#vol-val').textContent = pct + '%';
+    $('#row-volume').classList.toggle('disabled', !settings.sound);
+  }
+
+  // A whole row toggles its switch, so the tap target is large on phones.
+  document.querySelectorAll('.setting[data-key]').forEach((row) =>
+    row.addEventListener('click', () => {
+      setKey(row.dataset.key, !getKey(row.dataset.key));
+      save();
+      renderOptions();
+      sfx.ui();
+    }));
+  optVol.addEventListener('input', () => {
+    settings.volume = optVol.value / 100;
+    renderOptions();
+  });
+  optVol.addEventListener('change', () => { save(); sfx.hit(1); });
+  renderOptions();
+  show('menu');
+
+  // ---- Colour selection ---------------------------------------------------
+  const swatches = COLOURS.map((c, i) => {
+    const b = document.createElement('button');
+    b.className = 'swatch';
+    b.style.background = c.hex;
+    b.style.color = c.hex;
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', 'false');
+    b.setAttribute('aria-label', c.name);
+    b.title = c.name;
+    b.innerHTML = symbolSvg(i);
+    b.addEventListener('click', () => { selected = i; renderSelect(); });
+    swatchWrap.appendChild(b);
+    return b;
+  });
+
+  function activeChallengeNames() {
+    return CHALLENGES.filter((c) => ch[c.key]).map((c) => c.name);
+  }
+
+  function renderSelect() {
+    // An extra colour can't stay picked once Colour chaos is off.
+    if (selected !== null && COLOURS[selected].extra && !ch.chaos) selected = null;
+    swatches.forEach((s, i) => {
+      s.classList.toggle('hidden', !!COLOURS[i].extra && !ch.chaos);
+      s.setAttribute('aria-checked', String(i === selected));
+    });
+    btnStart.disabled = selected === null;
+    const names = activeChallengeNames();
+    $('#active-ch').textContent = names.length ? 'Challenges: ' + names.join(', ') : '';
+  }
+
+  btnStart.addEventListener('click', startGame);
+  $('#btn-again').addEventListener('click', startGame);
+  $('#btn-quit').addEventListener('click', () => { stop(); sfx.ui(); show('menu'); });
+
+  // ---- Progress bars around the shape ------------------------------------
+  let segEls = [];
+  function buildSegments(count) {
+    const r = 82;
+    const gapDeg = count > 6 ? 9 : 14;
+    const span = 360 / count;
+    segGroup.innerHTML = '';
+    segEls = Array.from({ length: count }, (_, i) => {
+      // start at the top, go clockwise
+      const a1 = (-90 + i * span + gapDeg / 2) * Math.PI / 180;
+      const a2 = (-90 + (i + 1) * span - gapDeg / 2) * Math.PI / 180;
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('d',
+        `M ${r * Math.cos(a1)} ${r * Math.sin(a1)} A ${r} ${r} 0 0 1 ${r * Math.cos(a2)} ${r * Math.sin(a2)}`);
+      p.setAttribute('class', 'segment');
+      if (count > 6) p.style.strokeWidth = '9';
+      segGroup.appendChild(p);
+      return p;
+    });
+  }
+  function renderSegments() {
+    segEls.forEach((p, i) => { p.style.stroke = i < hits ? COLOURS[selected].hex : ''; });
+  }
+
+  // ---- Moving shapes ------------------------------------------------------
+  const motion = { x: 0, y: 0, vx: 0, vy: 0, last: 0, raf: 0 };
+  function startMotion() {
+    arena.classList.add('moving');
+    const maxX = arena.clientWidth - mover.offsetWidth;
+    const maxY = arena.clientHeight - mover.offsetHeight;
+    motion.x = maxX / 2;
+    motion.y = maxY / 2;
+    const a = Math.random() * Math.PI * 2;
+    motion.vx = Math.cos(a);
+    motion.vy = Math.sin(a);
+    motion.last = performance.now();
+    cancelAnimationFrame(motion.raf);
+    motion.raf = requestAnimationFrame(stepMotion);
+  }
+  function stepMotion(now) {
+    const dt = Math.min(0.05, (now - motion.last) / 1000);
+    motion.last = now;
+    const maxX = Math.max(0, arena.clientWidth - mover.offsetWidth);
+    const maxY = Math.max(0, arena.clientHeight - mover.offsetHeight);
+    const v = MOVE_SPEED * mover.offsetWidth;
+    motion.x += motion.vx * v * dt;
+    motion.y += motion.vy * v * dt;
+    // bounce off the edges of the play area
+    if (motion.x < 0) { motion.x = 0; motion.vx = Math.abs(motion.vx); }
+    if (motion.x > maxX) { motion.x = maxX; motion.vx = -Math.abs(motion.vx); }
+    if (motion.y < 0) { motion.y = 0; motion.vy = Math.abs(motion.vy); }
+    if (motion.y > maxY) { motion.y = maxY; motion.vy = -Math.abs(motion.vy); }
+    mover.style.transform = `translate(${motion.x}px, ${motion.y}px)`;
+    if (running) motion.raf = requestAnimationFrame(stepMotion);
+  }
+  function stopMotion() {
+    cancelAnimationFrame(motion.raf);
+  }
+  function resetMotion() {
+    stopMotion();
+    arena.classList.remove('moving');
+    mover.style.transform = '';
+  }
+
+  // ---- Game loop ----------------------------------------------------------
+  const randomFrom = (list, not) => {
+    let n;
+    do { n = list[Math.floor(Math.random() * list.length)]; } while (not.includes(n));
+    return n;
+  };
+  function pickNext() {
+    // Never repeat the same colour twice in a row.
+    if (current !== selected && Math.random() < BASE_CHANCE + CHANCE_STEP * sinceTarget) return selected;
+    return randomFrom(palette, [current, selected]);
+  }
+  const intervalFor = (h) => Math.max(speed.floor, speed.start * SPEEDUP ** Math.min(h, SPEED_STEPS));
+
+  function setColour(i, silent) {
+    previous = current;
+    current = i;
+    changedAt = performance.now();
+    sinceTarget = i === selected ? 0 : sinceTarget + 1;
+    const c = COLOURS[i];
+    orb.style.fill = c.hex;
+    orb.style.stroke = c.hex;
+    orbSymbol.setAttribute('d', SHAPES[c.shape]);
+    orbSymbol.style.fill = symbolFill(c);
+    if (!silent) sfx.tick();
+  }
+
+  function tick() {
+    if (!running) return;
+    setColour(pickNext());
+    timer = setTimeout(tick, interval);
+  }
+
+  function startGame() {
+    if (selected === null) return;
+    stop();
+    resetMotion();
+    palette = COLOURS.map((c, i) => i).filter((i) => ch.chaos || !COLOURS[i].extra);
+    speed = ch.nightmare ? SPEEDS.nightmare : SPEEDS.normal;
+    goal = ch.marathon ? 12 : 6;
+    hits = 0;
+    interval = intervalFor(0);
+    sinceTarget = 0;
+    current = -1;
+
+    const shape = ORB_SHAPES[ch.triangle ? 'triangle' : 'circle'];
+    orb.setAttribute('d', shape.d);
+    orb.style.strokeWidth = shape.stroke;
+    orbSymbol.setAttribute('transform', `scale(${shape.symbolScale})`);
+
+    buildSegments(goal);
+    renderSegments();
+    chip.style.background = COLOURS[selected].hex;
+    chip.innerHTML = symbolSvg(selected);
+    const names = activeChallengeNames();
+    setHint(names.length ? names.join(' · ') : 'Tap when it shows ' + COLOURS[selected].name.toLowerCase(), '');
+    show('game');
+    running = true;
+    if (ch.moving) startMotion();
+    setColour(randomFrom(palette, [selected])); // never open on the target colour
+    timer = setTimeout(tick, interval);
+  }
+
+  function stop() {
+    running = false;
+    clearTimeout(timer);
+    stopMotion();
+  }
+
+  function restartCycle() {
+    clearTimeout(timer);
+    timer = setTimeout(tick, interval);
+  }
+
+  function onTap(e) {
+    e.preventDefault();
+    if (!running) return;
+    const now = performance.now();
+    const isMatch = current === selected ||
+      (previous === selected && now - changedAt < GRACE_MS);
+
+    if (isMatch) {
+      hits++;
+      renderSegments();
+      flash('pop');
+      if (hits >= goal) { sfx.win(); return win(); }
+      interval = intervalFor(hits);
+      setHint(`${hits} / ${goal}`, 'good');
+      sfx.hit(hits);
+      // move off the target immediately so one showing can't be scored twice
+      setColour(pickNext(), true);
+      previous = -1; // the grace window must not let a double-tap score twice
+      restartCycle();
+    } else {
+      hits = 0;
+      interval = intervalFor(0);
+      renderSegments();
+      flash('shake');
+      sfx.miss();
+      setHint('Wrong colour! Back to the start', 'bad');
+      if (navigator.vibrate) navigator.vibrate(120);
+      restartCycle();
+    }
+  }
+
+  // pointerdown fires immediately (no click delay on mobile)
+  orb.addEventListener('pointerdown', onTap);
+  document.addEventListener('keydown', (e) => {
+    // No keyboard shortcut with Moving shapes: the point is to hit a moving target.
+    if ((e.code === 'Space' || e.code === 'Enter') && running && !ch.moving) onTap(e);
+  });
+
+  function win() {
+    stop();
+    const names = activeChallengeNames();
+    $('#win-text').textContent = `${goal} in a row without a mistake.` +
+      (names.length ? ` Challenges: ${names.join(', ')}.` : '');
+    setTimeout(() => { resetMotion(); show('win'); }, 450);
+  }
+
+  function flash(cls) {
+    board.classList.remove('pop', 'shake');
+    void board.getBoundingClientRect(); // restart animation
+    board.classList.add(cls);
+  }
+
+  function setHint(text, cls) {
+    hint.textContent = text;
+    hint.className = 'muted hint ' + cls;
+  }
+
+  // Pause when the tab is hidden so the player isn't punished for switching away
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && running) stop();
+    else if (!document.hidden && $('#screen-game').classList.contains('active') && !running && hits < goal) {
+      running = true;
+      restartCycle();
+      if (ch.moving) { motion.last = performance.now(); motion.raf = requestAnimationFrame(stepMotion); }
+    }
+  });
+})();
+</script>
+</body>
+</html>
