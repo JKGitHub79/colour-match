@@ -73,28 +73,106 @@
   const orbSymbol = $('#orb-symbol');
   orbSymbol.setAttribute('fill-rule', 'evenodd');
 
-  // ---- Options ------------------------------------------------------------
-  const optCb = $('#opt-cb');
+  // ---- Settings ---------------------------------------------------------
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } },
   };
-  function applyColourblind(on) {
-    document.body.classList.toggle('cb', on);
-    optCb.checked = on;
+  const settings = { sound: true, volume: 0.6, colourblind: store.get('cm-colourblind') === '1' };
+  try { Object.assign(settings, JSON.parse(store.get('cm-settings') || '{}')); } catch { /* ignore bad data */ }
+  const save = () => store.set('cm-settings', JSON.stringify(settings));
+
+  // ---- Sound (synthesised with Web Audio, no files needed) ---------------
+  let actx = null, master = null;
+  function audio() {
+    if (!settings.sound || settings.volume <= 0) return null;
+    try {
+      if (!actx) {
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+        master = actx.createGain();
+        master.connect(actx.destination);
+      }
+      if (actx.state === 'suspended') actx.resume();
+      master.gain.value = settings.volume;
+      return actx;
+    } catch { return null; }
   }
-  applyColourblind(store.get('cm-colourblind') === '1');
-  optCb.addEventListener('change', () => {
-    applyColourblind(optCb.checked);
-    store.set('cm-colourblind', optCb.checked ? '1' : '0');
+  function tone(freq, dur, { type = 'sine', vol = 0.3, delay = 0, slideTo = 0 } = {}) {
+    const a = audio();
+    if (!a) return;
+    const t = a.currentTime + delay;
+    const o = a.createOscillator();
+    const g = a.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + dur + 0.03);
+  }
+  const sfx = {
+    // Same tick for every colour on purpose: a per-colour pitch would let players play by ear.
+    tick: () => tone(1200, 0.035, { type: 'triangle', vol: 0.1 }),
+    // Chime that climbs in pitch with the streak.
+    hit: (n) => {
+      const base = 523.25 * 2 ** ((n - 1) * 2 / 12);
+      tone(base, 0.12, { vol: 0.32 });
+      tone(base * 1.5, 0.22, { vol: 0.28, delay: 0.07 });
+    },
+    miss: () => {
+      tone(240, 0.38, { type: 'sawtooth', vol: 0.16, slideTo: 80 });
+      tone(120, 0.38, { type: 'square', vol: 0.07, slideTo: 60 });
+    },
+    win: () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) =>
+      tone(f, i === 3 ? 0.6 : 0.16, { type: 'triangle', vol: 0.3, delay: i * 0.11 })),
+    ui: () => tone(700, 0.05, { vol: 0.12 }),
+  };
+
+  // ---- Options screen ----------------------------------------------------
+  const optSound = $('#opt-sound');
+  const optCb = $('#opt-cb');
+  const optVol = $('#opt-vol');
+  const volVal = $('#vol-val');
+  const rowVolume = $('#row-volume');
+
+  function renderOptions() {
+    optSound.setAttribute('aria-checked', String(settings.sound));
+    optCb.setAttribute('aria-checked', String(settings.colourblind));
+    document.body.classList.toggle('cb', settings.colourblind);
+    const pct = Math.round(settings.volume * 100);
+    optVol.value = pct;
+    optVol.style.setProperty('--fill', pct + '%');
+    volVal.textContent = pct + '%';
+    rowVolume.classList.toggle('disabled', !settings.sound);
+  }
+
+  // A whole row toggles its switch, so the tap target is large on phones.
+  document.querySelectorAll('.setting[data-switch]').forEach((row) =>
+    row.addEventListener('click', () => {
+      const key = row.dataset.switch === 'opt-sound' ? 'sound' : 'colourblind';
+      settings[key] = !settings[key];
+      save();
+      renderOptions();
+      sfx.ui();
+    }));
+  optVol.addEventListener('input', () => {
+    settings.volume = optVol.value / 100;
+    renderOptions();
   });
+  optVol.addEventListener('change', () => { save(); sfx.hit(1); });
+  $('#cb-preview').innerHTML = COLOURS.map((c, i) =>
+    `<span style="background:${c.hex}">${symbolSvg(i)}</span>`).join('');
+  renderOptions();
 
   function show(name) {
     screens.forEach((s) => s.classList.toggle('active', s.id === 'screen-' + name));
   }
 
   document.querySelectorAll('[data-go]').forEach((b) =>
-    b.addEventListener('click', () => { stop(); show(b.dataset.go); })
+    b.addEventListener('click', () => { stop(); sfx.ui(); show(b.dataset.go); })
   );
 
   // ---- Colour selection ---------------------------------------------------
@@ -155,7 +233,7 @@
     return n;
   }
 
-  function setColour(i) {
+  function setColour(i, silent) {
     previous = current;
     current = i;
     changedAt = performance.now();
@@ -164,6 +242,7 @@
     // scale the 40-unit symbol up to sit inside the 60-radius orb
     orbSymbol.setAttribute('d', SHAPES[COLOURS[i].shape]);
     orbSymbol.setAttribute('transform', 'scale(1.6)');
+    if (!silent) sfx.tick();
   }
 
   function tick() {
@@ -213,11 +292,12 @@
       hits++;
       renderSegments();
       flash('pop');
-      if (hits >= SEGMENTS) return win();
+      if (hits >= SEGMENTS) { sfx.win(); return win(); }
       interval = Math.max(MIN_INTERVAL, interval * SPEEDUP);
       setHint(`${hits} / ${SEGMENTS}`, 'good');
       // move off the target immediately so one showing can't be scored twice
-      setColour(pickNext());
+      sfx.hit(hits);
+      setColour(pickNext(), true);
       previous = -1; // the grace window must not let a double-tap score twice
       restartCycle();
     } else {
@@ -225,6 +305,7 @@
       interval = START_INTERVAL;
       renderSegments();
       flash('shake');
+      sfx.miss();
       setHint('Wrong colour! Back to the start', 'bad');
       if (navigator.vibrate) navigator.vibrate(120);
       restartCycle();

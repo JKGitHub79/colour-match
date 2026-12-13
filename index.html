@@ -19,18 +19,45 @@
   </section>
 
   <!-- Options (placeholder for future settings) -->
-  <section id="screen-options" class="screen">
-    <h2>Options</h2>
-    <div class="options-list">
-      <label class="option">
-        <span>
-          <strong>Colourblind mode</strong>
-          <small class="muted">Adds a unique shape to every colour</small>
-        </span>
-        <input type="checkbox" id="opt-cb" class="toggle">
-      </label>
+  <section id="screen-options" class="screen scroll-screen">
+    <div class="options-wrap">
+      <h2>Options</h2>
+
+      <div class="panel">
+        <h3 class="group">Sound</h3>
+        <div class="setting" data-switch="opt-sound">
+          <div class="setting-text">
+            <span class="setting-name" id="lbl-sound">Sound effects</span>
+            <span class="setting-desc">Ticks, hits, misses and the win fanfare</span>
+          </div>
+          <button class="switch" id="opt-sound" role="switch" aria-checked="true" aria-labelledby="lbl-sound"><span class="knob"></span></button>
+        </div>
+        <div class="setting" id="row-volume">
+          <div class="setting-text">
+            <label class="setting-name" for="opt-vol">Volume</label>
+            <span class="setting-desc" id="vol-val">60%</span>
+          </div>
+          <input type="range" id="opt-vol" class="slider" min="0" max="100" step="5" value="60">
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 class="group">Accessibility</h3>
+        <div class="setting" data-switch="opt-cb">
+          <div class="setting-text">
+            <span class="setting-name" id="lbl-cb">Colourblind mode</span>
+            <span class="setting-desc">Gives every colour its own shape, so you can play by shape alone</span>
+          </div>
+          <button class="switch" id="opt-cb" role="switch" aria-checked="false" aria-labelledby="lbl-cb"><span class="knob"></span></button>
+        </div>
+        <div class="preview" aria-hidden="true">
+          <span class="preview-label">Preview</span>
+          <div id="cb-preview" class="preview-row"></div>
+        </div>
+      </div>
+
+      <button class="btn btn-wide" data-go="menu">Back</button>
     </div>
-    <button class="btn" data-go="menu">Back</button>
   </section>
 
   <!-- Colour selection -->
