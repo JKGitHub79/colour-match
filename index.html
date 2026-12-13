@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f1117">
+  <title>Colour Match</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Main menu -->
+  <section id="screen-menu" class="screen active">
+    <h1 class="title">Colour<br><span>Match</span></h1>
+    <div class="menu-buttons">
+      <button class="btn btn-primary" data-go="select">Play</button>
+      <button class="btn" data-go="options">Options</button>
+    </div>
+  </section>
+
+  <!-- Options (placeholder for future settings) -->
+  <section id="screen-options" class="screen">
+    <h2>Options</h2>
+    <p class="muted">No options yet. Coming soon.</p>
+    <button class="btn" data-go="menu">Back</button>
+  </section>
+
+  <!-- Colour selection -->
+  <section id="screen-select" class="screen">
+    <h2>Pick your colour</h2>
+    <div id="swatches" class="swatches" role="radiogroup" aria-label="Colours"></div>
+    <div class="row">
+      <button class="btn" data-go="menu">Back</button>
+      <button id="btn-start" class="btn btn-primary" disabled>Start</button>
+    </div>
+  </section>
+
+  <!-- Game -->
+  <section id="screen-game" class="screen">
+    <div class="game-top">
+      <button class="btn btn-small" id="btn-quit">&larr; Quit</button>
+      <div class="target">Tap on <span id="target-chip" class="chip"></span></div>
+    </div>
+    <div class="arena">
+      <svg id="board" viewBox="-100 -100 200 200" aria-label="Game board">
+        <g id="segments"></g>
+        <circle id="orb" cx="0" cy="0" r="60"></circle>
+      </svg>
+    </div>
+    <p id="hint" class="muted hint">Tap the circle when it shows your colour</p>
+  </section>
+
+  <!-- Win -->
+  <section id="screen-win" class="screen">
+    <h2 class="win-title">You win!</h2>
+    <p class="muted">Six in a row without a mistake.</p>
+    <div class="menu-buttons">
+      <button class="btn btn-primary" id="btn-again">Play again</button>
+      <button class="btn" data-go="select">Change colour</button>
+      <button class="btn" data-go="menu">Main menu</button>
+    </div>
+  </section>
+
+  <script src="game.js"></script>
+</body>
+</html>
