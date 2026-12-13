@@ -1,7 +1,7 @@
-// Level themes. Each scene is an SVG string drawn on a 1600x900 canvas that is
+// World themes. Each scene is an SVG string drawn on a 1600x900 canvas that is
 // cropped to fill any screen (preserveAspectRatio slice), so the same artwork
-// serves as the full-screen background and the small preview on the level card.
-window.CM_LEVELS = (() => {
+// serves as the full-screen background and the small preview on the world card.
+window.CM_WORLDS = (() => {
   'use strict';
 
   // Seeded random numbers so a scene looks the same every time it is drawn.
@@ -12,6 +12,7 @@ window.CM_LEVELS = (() => {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
   const f = (n) => n.toFixed(1);
+  const pts = (list) => 'M' + list.map(([x, y]) => `${f(x)} ${f(y)}`).join(' L') + ' Z';
   const wrap = (defs, body) =>
     `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${defs}</defs>${body}</svg>`;
 
@@ -37,13 +38,28 @@ window.CM_LEVELS = (() => {
     }
     return d;
   }
-  function treeLayer(r, base, minH, maxH, count, fill) {
+  // Snow resting on the top of each tier of a pine.
+  function pineSnow(x, base, h) {
+    const w = h * 0.42;
     let d = '';
+    for (let t = 0; t < 4; t++) {
+      const top = base - h + t * h * 0.2;
+      const tier = h * 0.36;
+      const hw = w * (0.22 + t * 0.12);
+      d += ` M${f(x)} ${f(top)} L${f(x + hw * 0.62)} ${f(top + tier * 0.62)} L${f(x + hw * 0.25)} ${f(top + tier * 0.5)}` +
+           ` L${f(x)} ${f(top + tier * 0.6)} L${f(x - hw * 0.3)} ${f(top + tier * 0.48)} L${f(x - hw * 0.62)} ${f(top + tier * 0.62)} Z`;
+    }
+    return d;
+  }
+  function treeLayer(r, base, minH, maxH, count, fill, snow) {
+    let d = '', s = '';
     for (let i = 0; i < count; i++) {
       const x = (i + r() * 0.8) * (1700 / count) - 50;
-      d += pine(x, base + r() * 30, minH + r() * (maxH - minH));
+      const b = base + r() * 30, h = minH + r() * (maxH - minH);
+      d += pine(x, b, h);
+      if (snow) s += pineSnow(x, b, h);
     }
-    return `<path d="${d}" fill="${fill}"/>`;
+    return `<path d="${d}" fill="${fill}"/>` + (snow ? `<path d="${s}" fill="${snow}"/>` : '');
   }
   function forest() {
     const r = rng(7);
@@ -126,11 +142,51 @@ window.CM_LEVELS = (() => {
        <path d="${birds}" fill="none" stroke="#2a1240" stroke-width="3" stroke-linecap="round"/>`);
   }
 
+  // ---- Snow: snowy peaks and pines under falling snow ---------------------
+  function mountain(px, py, bw, base, fill) {
+    const h = base - py;
+    const cap = [[px, py], [px + bw * 0.32, py + h * 0.32], [px + bw * 0.16, py + h * 0.4], [px + bw * 0.04, py + h * 0.33],
+      [px - bw * 0.12, py + h * 0.42], [px - bw * 0.22, py + h * 0.34], [px - bw * 0.32, py + h * 0.32]];
+    return `<path d="M${px - bw} ${base} L${px} ${py} L${px + bw} ${base} Z" fill="${fill}"/>` +
+      `<path d="M${px} ${py} L${px + bw} ${base} L${px} ${base} Z" fill="#0d1f3a" opacity=".18"/>` +
+      `<path d="${pts(cap)}" fill="#eef5fc"/>`;
+  }
+  function snow() {
+    const r = rng(23);
+    let flakes = '';
+    for (let i = 0; i < 140; i++) {
+      const s = r() < 0.15 ? 3 + r() * 3 : 1.2 + r() * 2;
+      flakes += `<circle cx="${f(r() * 1600)}" cy="${f(r() * 900)}" r="${f(s)}" fill="#fff" opacity="${f(0.45 + r() * 0.5)}"/>`;
+    }
+    let stars = '';
+    for (let i = 0; i < 40; i++) stars += `<circle cx="${f(r() * 1600)}" cy="${f(r() * 280)}" r="${f(0.8 + r() * 1.4)}" fill="#fff" opacity="${f(0.3 + r() * 0.5)}"/>`;
+    return wrap(
+      `<linearGradient id="sn-sky" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0" stop-color="#16264a"/><stop offset=".45" stop-color="#3c5f95"/>
+         <stop offset=".8" stop-color="#8fb3dc"/><stop offset="1" stop-color="#c9ddf2"/>
+       </linearGradient>
+       <linearGradient id="sn-ground" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0" stop-color="#f4f8fd"/><stop offset="1" stop-color="#c5d7ec"/>
+       </linearGradient>`,
+      `<rect width="1600" height="900" fill="url(#sn-sky)"/>
+       ${stars}
+       ${mountain(260, 300, 420, 680, '#7f9cc4')}
+       ${mountain(1320, 260, 460, 680, '#7f9cc4')}
+       ${mountain(760, 340, 380, 680, '#6a89b4')}
+       ${mountain(1020, 400, 300, 680, '#5d7ca8')}
+       ${treeLayer(r, 690, 120, 200, 26, '#2c4f6b', '#e3eef9')}
+       <path d="M0 700 C300 670 520 720 800 690 S1300 670 1600 700 L1600 900 L0 900 Z" fill="#dbe7f5"/>
+       ${treeLayer(r, 800, 220, 340, 14, '#1b3a52', '#f1f7fd')}
+       <path d="M0 800 C260 760 560 830 860 790 S1340 760 1600 800 L1600 900 L0 900 Z" fill="url(#sn-ground)"/>
+       ${flakes}`);
+  }
+
   const cache = {};
   const scene = (key, draw) => () => (cache[key] ??= draw());
   return [
     { key: 'classic', name: 'Classic', desc: 'The original. Just you and the colours.', scene: scene('classic', classic) },
     { key: 'forest',  name: 'Forest',  desc: 'Misty pines at dusk, lit by fireflies.',   scene: scene('forest', forest) },
     { key: 'sunset',  name: 'Sunset',  desc: 'The sun sinks into the sea.',               scene: scene('sunset', sunset) },
+    { key: 'snow',    name: 'Snow',    desc: 'Snowy peaks and pines under falling snow.', scene: scene('snow', snow) },
   ];
 })();

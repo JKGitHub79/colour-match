@@ -220,11 +220,11 @@ body.cb .symbol { display: inline; }
 .arena.moving .mover { position: absolute; left: 0; top: 0; will-change: transform; }
 .arena.moving #board { width: min(62vw, 44vh, 340px); }
 
-/* Themed background (crossfades between levels) */
+/* Themed background (crossfades between worlds) */
 #bg { position: fixed; inset: 0; z-index: 0; }
 .bg-layer { position: absolute; inset: 0; opacity: 0; transition: opacity 0.5s; }
 .bg-layer.in { opacity: 1; }
-.bg-layer svg, .level-preview svg.scene-svg { width: 100%; height: 100%; display: block; }
+.bg-layer svg, .world-preview svg.scene-svg { width: 100%; height: 100%; display: block; }
 /* gentle shade over bright themes so white text stays readable */
 .bg-layer.themed::after {
   content: ""; position: absolute; inset: 0;
@@ -235,17 +235,17 @@ body.cb .symbol { display: inline; }
   .bg-layer.themed::after { background: linear-gradient(rgba(8, 10, 16, 0.3), rgba(8, 10, 16, 0.6)); }
 }
 .screen { z-index: 1; }
-/* dark disc behind the board on themed levels, so every colour reads clearly */
+/* dark disc behind the board on themed worlds, so every colour reads clearly */
 .plate { fill: rgba(10, 12, 18, 0.62); display: none; }
 body.themed .plate { display: inline; }
 
-/* Level select */
-.level-card {
+/* World select */
+.world-card {
   width: min(560px, 100%);
   display: flex; flex-direction: column; gap: 1rem;
 }
-.level-stage { position: relative; }
-.level-preview {
+.world-stage { position: relative; }
+.world-preview {
   position: relative;
   aspect-ratio: 16 / 10;
   border-radius: 22px;
@@ -253,14 +253,14 @@ body.themed .plate { display: inline; }
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.12);
   touch-action: pan-y;
 }
-.level-preview .scene { position: absolute; inset: 0; }
-.level-preview .mini {
+.world-preview .scene { position: absolute; inset: 0; }
+.world-preview .mini {
   position: absolute; left: 50%; top: 50%;
   height: 72%; aspect-ratio: 1; transform: translate(-50%, -50%);
 }
-.level-preview .mini .orb-mini { transition: fill 0.15s; }
-.level-preview.enter-next { animation: enterNext 0.32s ease-out; }
-.level-preview.enter-prev { animation: enterPrev 0.32s ease-out; }
+.world-preview .mini .orb-mini { transition: fill 0.15s; }
+.world-preview.enter-next { animation: enterNext 0.32s ease-out; }
+.world-preview.enter-prev { animation: enterPrev 0.32s ease-out; }
 @keyframes enterNext { from { opacity: 0; transform: translateX(40px) scale(0.97); } }
 @keyframes enterPrev { from { opacity: 0; transform: translateX(-40px) scale(0.97); } }
 
@@ -285,10 +285,10 @@ body.themed .plate { display: inline; }
   .arrow.next { right: 10px; }
 }
 
-.level-info { display: flex; flex-direction: column; gap: 0.25rem; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5); }
-.level-num { font-size: 0.85rem; font-weight: 700; color: rgba(255, 255, 255, 0.7); }
-.level-name { font-size: clamp(1.8rem, 7vw, 2.6rem); line-height: 1.05; }
-.level-desc { color: rgba(255, 255, 255, 0.8); }
+.world-info { display: flex; flex-direction: column; gap: 0.25rem; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5); }
+.world-num { font-size: 0.85rem; font-weight: 700; color: rgba(255, 255, 255, 0.7); }
+.world-name { font-size: clamp(1.8rem, 7vw, 2.6rem); line-height: 1.05; }
+.world-desc { color: rgba(255, 255, 255, 0.8); }
 
 .dots { display: flex; gap: 0.5rem; }
 .dots button {
@@ -301,10 +301,10 @@ body.themed .plate { display: inline; }
 .dots button::before { content: ""; position: absolute; inset: -12px -4px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .level-preview.enter-next, .level-preview.enter-prev { animation: none; }
+  .world-preview.enter-next, .world-preview.enter-prev { animation: none; }
   .bg-layer { transition: none; }
 }
 
-/* On the level picker, soften the big background so the crisp card and its text stand out */
+/* On the world picker, soften the big background so the crisp card and its text stand out */
 #bg { transition: filter 0.4s, transform 0.4s; }
 body.picking #bg { filter: blur(6px) brightness(0.75); transform: scale(1.04); }

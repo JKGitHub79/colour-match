@@ -73,11 +73,11 @@
 
   // ---- Challenges ---------------------------------------------------------
   const CHALLENGES = [
-    { key: 'nightmare', name: 'Nightmare',     desc: 'Colours cycle twice as fast. The last bar needs near-perfect reactions.' },
+    { key: 'nightmare', name: 'Nightmare',     desc: 'Colours cycle twice as fast.' },
     { key: 'triangle',  name: 'Triangle',      desc: 'Swaps the circle for a triangle.' },
-    { key: 'chaos',     name: 'Colour chaos',  desc: 'Adds 10 extra colours, many close to the originals.' },
-    { key: 'moving',    name: 'Moving shapes', desc: 'The shape drifts around the screen while you play.' },
-    { key: 'marathon',  name: 'Marathon',      desc: 'Fill 12 bars in a row instead of 6. Speed stops rising after the 6th.' },
+    { key: 'chaos',     name: 'Colour chaos',  desc: 'Adds 10 extra colours.' },
+    { key: 'moving',    name: 'Moving shapes', desc: 'The shape drifts around the screen.' },
+    { key: 'marathon',  name: 'Marathon',      desc: 'Fill 12 bars in a row instead of 6.' },
   ];
 
   // ---- Timing -------------------------------------------------------------
@@ -194,10 +194,10 @@
     ui: () => tone(700, 0.05, { vol: 0.12 }),
   };
 
-  // ---- Levels -------------------------------------------------------------
-  const LEVELS = window.CM_LEVELS;
-  let browsing = Math.min(Math.max(0, settings.level | 0), LEVELS.length - 1); // card on show
-  let level = browsing;                                                         // level being played
+  // ---- Worlds -------------------------------------------------------------
+  const WORLDS = window.CM_WORLDS;
+  let browsing = Math.min(Math.max(0, (settings.world ?? settings.level) | 0), WORLDS.length - 1); // card on show
+  let world = browsing;                                                         // world being played
 
   // Full-screen themed background, crossfaded when it changes.
   const bg = $('#bg');
@@ -208,14 +208,14 @@
     const layer = document.createElement('div');
     layer.className = 'bg-layer';
     if (i !== 0) layer.classList.add('themed');
-    layer.innerHTML = LEVELS[i].scene();
+    layer.innerHTML = WORLDS[i].scene();
     const old = [...bg.children];
     bg.appendChild(layer);
     requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add('in')));
     setTimeout(() => old.forEach((o) => o.remove()), 600);
   }
 
-  // Small board drawn over the level preview; its circle cycles colours.
+  // Small board drawn over the world preview; its circle cycles colours.
   const miniBoard = (() => {
     const r = 82, gap = 14, span = 60;
     const segs = Array.from({ length: 6 }, (_, i) => {
@@ -230,10 +230,10 @@
   })();
   function f2(n) { return n.toFixed(2); }
 
-  const preview = $('#level-preview');
+  const preview = $('#world-preview');
   let previewTimer = null;
-  function renderLevels(dir) {
-    const L = LEVELS[browsing];
+  function renderWorlds(dir) {
+    const L = WORLDS[browsing];
     preview.innerHTML = `<div class="scene">${L.scene().replace('<svg ', '<svg class="scene-svg" ')}</div>${miniBoard}`;
     preview.setAttribute('aria-label', `${L.name} preview`);
     if (dir) {
@@ -241,21 +241,21 @@
       void preview.offsetWidth;
       preview.classList.add(dir > 0 ? 'enter-next' : 'enter-prev');
     }
-    $('#level-num').textContent = `Level ${browsing + 1} of ${LEVELS.length}`;
-    $('#level-name').textContent = L.name;
-    $('#level-desc').textContent = L.desc;
-    $('#lvl-prev').disabled = browsing === 0;
-    $('#lvl-next').disabled = browsing === LEVELS.length - 1;
-    $('#level-dots').innerHTML = LEVELS.map((l, i) =>
-      `<button aria-label="Level ${i + 1}: ${l.name}" aria-current="${i === browsing}" data-i="${i}"></button>`).join('');
+    $('#world-num').textContent = `World ${browsing + 1} of ${WORLDS.length}`;
+    $('#world-name').textContent = L.name;
+    $('#world-desc').textContent = L.desc;
+    $('#wld-prev').disabled = browsing === 0;
+    $('#wld-next').disabled = browsing === WORLDS.length - 1;
+    $('#world-dots').innerHTML = WORLDS.map((l, i) =>
+      `<button aria-label="World ${i + 1}: ${l.name}" aria-current="${i === browsing}" data-i="${i}"></button>`).join('');
     setBackground(browsing);
   }
-  function goLevel(i) {
-    if (i < 0 || i >= LEVELS.length || i === browsing) return;
+  function goWorld(i) {
+    if (i < 0 || i >= WORLDS.length || i === browsing) return;
     const dir = i > browsing ? 1 : -1;
     browsing = i;
     sfx.ui();
-    renderLevels(dir);
+    renderWorlds(dir);
   }
   function startPreviewCycle() {
     clearInterval(previewTimer);
@@ -266,11 +266,11 @@
     }, 650);
   }
 
-  $('#lvl-prev').addEventListener('click', () => goLevel(browsing - 1));
-  $('#lvl-next').addEventListener('click', () => goLevel(browsing + 1));
-  $('#level-dots').addEventListener('click', (e) => {
+  $('#wld-prev').addEventListener('click', () => goWorld(browsing - 1));
+  $('#wld-next').addEventListener('click', () => goWorld(browsing + 1));
+  $('#world-dots').addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (b) goLevel(+b.dataset.i);
+    if (b) goWorld(+b.dataset.i);
   });
   // Swipe left/right on the preview.
   let swipeX = null;
@@ -279,16 +279,16 @@
     if (swipeX === null) return;
     const dx = e.clientX - swipeX;
     swipeX = null;
-    if (Math.abs(dx) > 40) goLevel(browsing + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) > 40) goWorld(browsing + (dx < 0 ? 1 : -1));
   });
   document.addEventListener('keydown', (e) => {
-    if (!$('#screen-levels').classList.contains('active')) return;
-    if (e.key === 'ArrowLeft') goLevel(browsing - 1);
-    if (e.key === 'ArrowRight') goLevel(browsing + 1);
+    if (!$('#screen-worlds').classList.contains('active')) return;
+    if (e.key === 'ArrowLeft') goWorld(browsing - 1);
+    if (e.key === 'ArrowRight') goWorld(browsing + 1);
   });
-  $('#btn-level').addEventListener('click', () => {
-    level = browsing;
-    settings.level = level;
+  $('#btn-world').addEventListener('click', () => {
+    world = browsing;
+    settings.world = world;
     save();
     sfx.ui();
     show('select');
@@ -297,13 +297,13 @@
   // ---- Navigation ---------------------------------------------------------
   function show(name) {
     if (name === 'select') renderSelect();
-    if (name === 'levels') { renderLevels(0); startPreviewCycle(); } else clearInterval(previewTimer);
-    // Menu and options use the classic look; everything after choosing a level uses its theme.
-    const themeOf = { levels: browsing, select: level, game: level, win: level };
+    if (name === 'worlds') { renderWorlds(0); startPreviewCycle(); } else clearInterval(previewTimer);
+    // Menu and options use the classic look; everything after choosing a world uses its theme.
+    const themeOf = { worlds: browsing, select: world, game: world, win: world };
     const t = themeOf[name] ?? 0;
     setBackground(t);
     document.body.classList.toggle('themed', t !== 0);
-    document.body.classList.toggle('picking', name === 'levels');
+    document.body.classList.toggle('picking', name === 'worlds');
     screens.forEach((s) => s.classList.toggle('active', s.id === 'screen-' + name));
   }
   document.querySelectorAll('[data-go]').forEach((b) =>

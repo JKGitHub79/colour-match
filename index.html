@@ -14,7 +14,7 @@
   <section id="screen-menu" class="screen active">
     <h1 class="title">Colour<br><span>Match</span></h1>
     <div class="menu-buttons">
-      <button class="btn btn-primary" data-go="levels">Play</button>
+      <button class="btn btn-primary" data-go="worlds">Play</button>
       <button class="btn" data-go="options">Options</button>
     </div>
   </section>
@@ -67,29 +67,29 @@
     </div>
   </section>
 
-  <!-- Level selection -->
-  <section id="screen-levels" class="screen">
-    <h2>Choose a level</h2>
-    <div class="level-card" id="level-card">
-      <div class="level-stage">
-        <button class="arrow prev" id="lvl-prev" aria-label="Previous level">
+  <!-- World selection -->
+  <section id="screen-worlds" class="screen">
+    <h2>Choose a world</h2>
+    <div class="world-card" id="world-card">
+      <div class="world-stage">
+        <button class="arrow prev" id="wld-prev" aria-label="Previous world">
           <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
         </button>
-        <div class="level-preview" id="level-preview"></div>
-        <button class="arrow next" id="lvl-next" aria-label="Next level">
+        <div class="world-preview" id="world-preview"></div>
+        <button class="arrow next" id="wld-next" aria-label="Next world">
           <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
         </button>
       </div>
-      <div class="level-info">
-        <span class="level-num" id="level-num">Level 1</span>
-        <h3 class="level-name" id="level-name">Classic</h3>
-        <p class="level-desc" id="level-desc"></p>
+      <div class="world-info">
+        <span class="world-num" id="world-num">World 1</span>
+        <h3 class="world-name" id="world-name">Classic</h3>
+        <p class="world-desc" id="world-desc"></p>
       </div>
     </div>
-    <div class="dots" id="level-dots"></div>
+    <div class="dots" id="world-dots"></div>
     <div class="row">
       <button class="btn" data-go="menu">Back</button>
-      <button class="btn btn-primary" id="btn-level">Choose level</button>
+      <button class="btn btn-primary" id="btn-world">Choose world</button>
     </div>
   </section>
 
@@ -99,7 +99,7 @@
     <div id="swatches" class="swatches" role="radiogroup" aria-label="Colours"></div>
     <p id="active-ch" class="active-ch"></p>
     <div class="row">
-      <button class="btn" data-go="levels">Back</button>
+      <button class="btn" data-go="worlds">Back</button>
       <button id="btn-start" class="btn btn-primary" disabled>Start</button>
     </div>
   </section>
@@ -130,12 +130,12 @@
     <div class="menu-buttons">
       <button class="btn btn-primary" id="btn-again">Play again</button>
       <button class="btn" data-go="select">Change colour</button>
-      <button class="btn" data-go="levels">Change level</button>
+      <button class="btn" data-go="worlds">Change world</button>
       <button class="btn" data-go="menu">Main menu</button>
     </div>
   </section>
 
-  <script src="levels.js"></script>
+  <script src="worlds.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
