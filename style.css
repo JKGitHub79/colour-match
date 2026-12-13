@@ -103,7 +103,7 @@ h2 { font-size: clamp(1.6rem, 6vw, 2.4rem); }
 }
 #board { width: min(90vw, 70vh, 560px); height: auto; overflow: visible; }
 
-#orb { cursor: pointer; transform-box: fill-box; transform-origin: center; }
+#orb { cursor: pointer; stroke-linejoin: round; transform-box: fill-box; transform-origin: center; }
 #board.shake { animation: shake 0.35s; }
 #board.pop #orb { animation: pop 0.25s; }
 
@@ -208,3 +208,14 @@ body.cb .symbol { display: inline; }
 .swatch, .chip { display: inline-grid; place-items: center; }
 .swatch svg { width: 50%; height: 50%; }
 .chip svg { width: 70%; height: 70%; }
+
+/* Challenges */
+.panel-note { font-size: 0.875rem; color: #8b90a0; padding-bottom: 0.6rem; }
+.active-ch { min-height: 1.4em; font-size: 0.95rem; font-weight: 600; color: #ff9f1a; }
+.swatch.hidden { display: none; }
+
+/* Moving shapes: the board shrinks and drifts around the arena */
+.arena { position: relative; }
+.mover { display: flex; justify-content: center; }
+.arena.moving .mover { position: absolute; left: 0; top: 0; will-change: transform; }
+.arena.moving #board { width: min(62vw, 44vh, 340px); }

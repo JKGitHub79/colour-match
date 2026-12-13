@@ -1,62 +1,133 @@
 (() => {
   'use strict';
 
-  // ---- Config -------------------------------------------------------------
+  // ---- Colours ------------------------------------------------------------
+  // `extra` colours only appear with the Colour chaos challenge.
+  // `dark` colours get a light symbol so it stays visible in colourblind mode.
   const COLOURS = [
-    { name: 'Red',    hex: '#ff3b3b', shape: 'triangle' },
-    { name: 'Blue',   hex: '#2f5bff', shape: 'square' },
-    { name: 'Green',  hex: '#14a83c', shape: 'plus' },
-    { name: 'Yellow', hex: '#ffe600', shape: 'star' },
-    { name: 'Orange', hex: '#ff8c1a', shape: 'diamond' },
-    { name: 'Purple', hex: '#9b3bff', shape: 'cross' },
-    { name: 'Pink',   hex: '#ff5fc1', shape: 'heart' },
-    { name: 'Cyan',   hex: '#1ad9ff', shape: 'ring' },
-    { name: 'Lime',   hex: '#a8ff2e', shape: 'hexagon' },
-    { name: 'White',  hex: '#ffffff', shape: 'bars' },
+    { name: 'Red',      hex: '#ff3b3b', shape: 'triangle' },
+    { name: 'Blue',     hex: '#2f5bff', shape: 'square' },
+    { name: 'Green',    hex: '#14a83c', shape: 'plus' },
+    { name: 'Yellow',   hex: '#ffe600', shape: 'star' },
+    { name: 'Orange',   hex: '#ff8c1a', shape: 'diamond' },
+    { name: 'Purple',   hex: '#9b3bff', shape: 'cross' },
+    { name: 'Pink',     hex: '#ff5fc1', shape: 'heart' },
+    { name: 'Cyan',     hex: '#1ad9ff', shape: 'ring' },
+    { name: 'Lime',     hex: '#a8ff2e', shape: 'hexagon' },
+    { name: 'White',    hex: '#ffffff', shape: 'bars' },
+    { name: 'Magenta',  hex: '#e000e0', shape: 'moon',      extra: true },
+    { name: 'Teal',     hex: '#00a090', shape: 'arrow',     extra: true },
+    { name: 'Brown',    hex: '#8b5a2b', shape: 'tee',       extra: true, dark: true },
+    { name: 'Gold',     hex: '#c9a000', shape: 'bolt',      extra: true },
+    { name: 'Coral',    hex: '#ff7a66', shape: 'half',      extra: true },
+    { name: 'Lavender', hex: '#c4a8ff', shape: 'dots',      extra: true },
+    { name: 'Mint',     hex: '#7dffcc', shape: 'hourglass', extra: true },
+    { name: 'Sky',      hex: '#7cc4ff', shape: 'chevron',   extra: true },
+    { name: 'Maroon',   hex: '#9a1b3d', shape: 'pentagon',  extra: true, dark: true },
+    { name: 'Grey',     hex: '#8c8c8c', shape: 'dot',       extra: true },
   ];
 
-  // Colourblind shapes: SVG paths drawn in a box from -20 to 20.
-  const poly = (n, r, rot = -90) => 'M' + Array.from({ length: n }, (_, i) => {
+  // Colourblind symbols: SVG paths drawn in a box from -20 to 20.
+  const pts = (list) => 'M' + list.map(([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`).join(' L') + ' Z';
+  const poly = (n, r, rot = -90) => pts(Array.from({ length: n }, (_, i) => {
     const a = (rot + i * 360 / n) * Math.PI / 180;
-    return `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
-  }).join(' L') + ' Z';
-  const star = () => 'M' + Array.from({ length: 10 }, (_, i) => {
+    return [r * Math.cos(a), r * Math.sin(a)];
+  }));
+  const star = pts(Array.from({ length: 10 }, (_, i) => {
     const r = i % 2 ? 8 : 20, a = (-90 + i * 36) * Math.PI / 180;
-    return `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`;
-  }).join(' L') + ' Z';
+    return [r * Math.cos(a), r * Math.sin(a)];
+  }));
+  const circ = (cx, r) => `M${cx - r} 0 A${r} ${r} 0 1 1 ${cx + r} 0 A${r} ${r} 0 1 1 ${cx - r} 0 Z`;
   const SHAPES = {
-    triangle: 'M0 -17 L19 16 L-19 16 Z',
-    square:   'M-15 -15 H15 V15 H-15 Z',
-    plus:     'M-6 -19 H6 V-6 H19 V6 H6 V19 H-6 V6 H-19 V-6 H-6 Z',
-    star:     star(),
-    diamond:  poly(4, 20),
-    cross:    'M-15 -7 L-7 -15 L0 -8 L7 -15 L15 -7 L8 0 L15 7 L7 15 L0 8 L-7 15 L-15 7 L-8 0 Z',
-    heart:    'M0 17 C-24 2 -20 -18 -8 -17 C-3 -17 0 -12 0 -9 C0 -12 3 -17 8 -17 C20 -18 24 2 0 17 Z',
-    ring:     'M0 -19 A19 19 0 1 1 0 19 A19 19 0 1 1 0 -19 Z M0 -10 A10 10 0 1 0 0 10 A10 10 0 1 0 0 -10 Z',
-    hexagon:  poly(6, 19, 0),
-    bars:     'M-17 -17 H-7 V17 H-17 Z M-5 -17 H5 V17 H-5 Z M7 -17 H17 V17 H7 Z',
+    triangle:  'M0 -17 L19 16 L-19 16 Z',
+    square:    'M-15 -15 H15 V15 H-15 Z',
+    plus:      'M-6 -19 H6 V-6 H19 V6 H6 V19 H-6 V6 H-19 V-6 H-6 Z',
+    star,
+    diamond:   poly(4, 20),
+    cross:     'M-15 -7 L-7 -15 L0 -8 L7 -15 L15 -7 L8 0 L15 7 L7 15 L0 8 L-7 15 L-15 7 L-8 0 Z',
+    heart:     'M0 17 C-24 2 -20 -18 -8 -17 C-3 -17 0 -12 0 -9 C0 -12 3 -17 8 -17 C20 -18 24 2 0 17 Z',
+    ring:      circ(0, 19) + ' ' + circ(0, 10),
+    hexagon:   poly(6, 19, 0),
+    bars:      'M-17 -17 H-7 V17 H-17 Z M-5 -17 H5 V17 H-5 Z M7 -17 H17 V17 H7 Z',
+    moon:      'M6 -18 A19 19 0 1 0 6 18 A14 14 0 1 1 6 -18 Z',
+    arrow:     'M0 -19 L17 0 H7 V19 H-7 V0 H-17 Z',
+    tee:       'M-18 -17 H18 V-7 H5 V18 H-5 V-7 H-18 Z',
+    bolt:      'M4 -20 L-13 3 H-1 L-5 20 L13 -4 H1 Z',
+    half:      'M-19 7 A19 19 0 0 1 19 7 Z',
+    dots:      circ(-9, 7) + ' ' + circ(9, 7),
+    hourglass: 'M-16 -17 H16 L0 0 L16 17 H-16 L0 0 Z',
+    chevron:   'M-18 2 L0 -14 L18 2 V14 L0 -2 L-18 14 Z',
+    pentagon:  poly(5, 20),
+    dot:       circ(0, 9),
   };
+  const symbolFill = (c) => (c.dark ? 'rgba(255,255,255,0.75)' : 'rgba(0,0,0,0.6)');
   const symbolSvg = (i) =>
-    `<svg viewBox="-20 -20 40 40" aria-hidden="true"><path class="symbol" fill-rule="evenodd" d="${SHAPES[COLOURS[i].shape]}"/></svg>`;
+    `<svg viewBox="-20 -20 40 40" aria-hidden="true"><path class="symbol" fill-rule="evenodd" style="fill:${symbolFill(COLOURS[i])}" d="${SHAPES[COLOURS[i].shape]}"/></svg>`;
 
-  const SEGMENTS = 6;
+  // Shapes of the thing you tap, in board units (ring of bars sits at radius 82).
+  const ORB_SHAPES = {
+    circle:   { d: 'M-60 0 A60 60 0 1 1 60 0 A60 60 0 1 1 -60 0 Z', stroke: 0, symbolScale: 1.6 },
+    // Equilateral triangle centred on its centroid; a round stroke softens the corners.
+    triangle: { d: 'M0 -60 L51.96 30 L-51.96 30 Z', stroke: 14, symbolScale: 1.0 },
+  };
+
+  // ---- Challenges ---------------------------------------------------------
+  const CHALLENGES = [
+    { key: 'nightmare', name: 'Nightmare',     desc: 'Colours cycle twice as fast. The last bar needs near-perfect reactions.' },
+    { key: 'triangle',  name: 'Triangle',      desc: 'Swaps the circle for a triangle.' },
+    { key: 'chaos',     name: 'Colour chaos',  desc: 'Adds 10 extra colours, many close to the originals.' },
+    { key: 'moving',    name: 'Moving shapes', desc: 'The shape drifts around the screen while you play.' },
+    { key: 'marathon',  name: 'Marathon',      desc: 'Fill 12 bars in a row instead of 6. Speed stops rising after the 6th.' },
+  ];
+
+  // ---- Timing -------------------------------------------------------------
   // Chance the next colour is the player's grows the longer it hasn't shown:
   // no fixed rhythm to learn, but no long unfair droughts either.
   const BASE_CHANCE = 0.1;
   const CHANCE_STEP = 0.07;
-  const START_INTERVAL = 900;   // ms each colour is shown at the start
-  const SPEEDUP = 0.8;          // interval multiplier per successful match
-  const MIN_INTERVAL = 280;     // never faster than this (human reaction floor)
-  const GRACE_MS = 70;          // tolerance for a tap that lands just after a change
+  const SPEEDUP = 0.8;      // interval multiplier per successful match
+  const SPEED_STEPS = 5;    // speed rises for the first 5 hits, so bar 6 onwards is top speed
+  const GRACE_MS = 70;      // tolerance for a tap that lands just after a change
+  // Normal:    900 720 576 461 369 295 ms per colour.
+  // Nightmare: 450 360 288 230 184 170 ms (floored at 170: with the grace window that leaves
+  //            ~240 ms to see the colour and tap, near the limit of human reaction time).
+  const SPEEDS = {
+    normal:    { start: 900, floor: 280 },
+    nightmare: { start: 450, floor: 170 },
+  };
+  const MOVE_SPEED = 0.35;  // Moving shapes: board widths per second
+
+  // ---- Settings -----------------------------------------------------------
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } },
+  };
+  const settings = {
+    sound: true,
+    volume: 0.6,
+    colourblind: store.get('cm-colourblind') === '1',
+    challenges: Object.fromEntries(CHALLENGES.map((c) => [c.key, false])),
+  };
+  try {
+    const saved = JSON.parse(store.get('cm-settings') || '{}');
+    const { challenges, ...rest } = saved;
+    Object.assign(settings, rest);
+    Object.assign(settings.challenges, challenges);
+  } catch { /* ignore bad data */ }
+  const save = () => store.set('cm-settings', JSON.stringify(settings));
+  const ch = settings.challenges;
 
   // ---- State --------------------------------------------------------------
-  let selected = null;          // index into COLOURS
-  let current = -1;             // index currently displayed
+  let selected = null;      // index into COLOURS
+  let palette = [];         // indices in play this round
+  let current = -1;
   let previous = -1;
   let changedAt = 0;
   let sinceTarget = 0;
-  let interval = START_INTERVAL;
   let hits = 0;
+  let goal = 6;
+  let speed = SPEEDS.normal;
+  let interval = speed.start;
   let timer = null;
   let running = false;
 
@@ -66,21 +137,13 @@
   const swatchWrap = $('#swatches');
   const btnStart = $('#btn-start');
   const orb = $('#orb');
+  const orbSymbol = $('#orb-symbol');
   const board = $('#board');
+  const arena = $('#arena');
+  const mover = $('#mover');
   const segGroup = $('#segments');
   const hint = $('#hint');
   const chip = $('#target-chip');
-  const orbSymbol = $('#orb-symbol');
-  orbSymbol.setAttribute('fill-rule', 'evenodd');
-
-  // ---- Settings ---------------------------------------------------------
-  const store = {
-    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } },
-  };
-  const settings = { sound: true, volume: 0.6, colourblind: store.get('cm-colourblind') === '1' };
-  try { Object.assign(settings, JSON.parse(store.get('cm-settings') || '{}')); } catch { /* ignore bad data */ }
-  const save = () => store.set('cm-settings', JSON.stringify(settings));
 
   // ---- Sound (synthesised with Web Audio, no files needed) ---------------
   let actx = null, master = null;
@@ -116,9 +179,9 @@
   const sfx = {
     // Same tick for every colour on purpose: a per-colour pitch would let players play by ear.
     tick: () => tone(1200, 0.035, { type: 'triangle', vol: 0.1 }),
-    // Chime that climbs in pitch with the streak.
+    // Chime that climbs with the streak (capped so a 12-bar marathon doesn't get shrill).
     hit: (n) => {
-      const base = 523.25 * 2 ** ((n - 1) * 2 / 12);
+      const base = 523.25 * 2 ** (Math.min(n - 1, 8) * 2 / 12);
       tone(base, 0.12, { vol: 0.32 });
       tone(base * 1.5, 0.22, { vol: 0.28, delay: 0.07 });
     },
@@ -131,29 +194,47 @@
     ui: () => tone(700, 0.05, { vol: 0.12 }),
   };
 
-  // ---- Options screen ----------------------------------------------------
-  const optSound = $('#opt-sound');
-  const optCb = $('#opt-cb');
+  // ---- Navigation ---------------------------------------------------------
+  function show(name) {
+    if (name === 'select') renderSelect();
+    screens.forEach((s) => s.classList.toggle('active', s.id === 'screen-' + name));
+  }
+  document.querySelectorAll('[data-go]').forEach((b) =>
+    b.addEventListener('click', () => { stop(); sfx.ui(); show(b.dataset.go); }));
+
+  // ---- Options screen -----------------------------------------------------
+  $('#challenge-list').innerHTML = CHALLENGES.map((c) => `
+    <div class="setting" data-key="ch:${c.key}">
+      <div class="setting-text">
+        <span class="setting-name" id="lbl-${c.key}">${c.name}</span>
+        <span class="setting-desc">${c.desc}</span>
+      </div>
+      <button class="switch" role="switch" aria-checked="false" aria-labelledby="lbl-${c.key}"><span class="knob"></span></button>
+    </div>`).join('');
+  $('#cb-preview').innerHTML = COLOURS.filter((c) => !c.extra).map((c, i) =>
+    `<span style="background:${c.hex}">${symbolSvg(i)}</span>`).join('');
+
   const optVol = $('#opt-vol');
-  const volVal = $('#vol-val');
-  const rowVolume = $('#row-volume');
+  const getKey = (k) => (k.startsWith('ch:') ? ch[k.slice(3)] : settings[k]);
+  function setKey(k, v) {
+    if (k.startsWith('ch:')) ch[k.slice(3)] = v; else settings[k] = v;
+  }
 
   function renderOptions() {
-    optSound.setAttribute('aria-checked', String(settings.sound));
-    optCb.setAttribute('aria-checked', String(settings.colourblind));
+    document.querySelectorAll('.setting[data-key]').forEach((row) =>
+      row.querySelector('.switch').setAttribute('aria-checked', String(!!getKey(row.dataset.key))));
     document.body.classList.toggle('cb', settings.colourblind);
     const pct = Math.round(settings.volume * 100);
     optVol.value = pct;
     optVol.style.setProperty('--fill', pct + '%');
-    volVal.textContent = pct + '%';
-    rowVolume.classList.toggle('disabled', !settings.sound);
+    $('#vol-val').textContent = pct + '%';
+    $('#row-volume').classList.toggle('disabled', !settings.sound);
   }
 
   // A whole row toggles its switch, so the tap target is large on phones.
-  document.querySelectorAll('.setting[data-switch]').forEach((row) =>
+  document.querySelectorAll('.setting[data-key]').forEach((row) =>
     row.addEventListener('click', () => {
-      const key = row.dataset.switch === 'opt-sound' ? 'sound' : 'colourblind';
-      settings[key] = !settings[key];
+      setKey(row.dataset.key, !getKey(row.dataset.key));
       save();
       renderOptions();
       sfx.ui();
@@ -163,20 +244,10 @@
     renderOptions();
   });
   optVol.addEventListener('change', () => { save(); sfx.hit(1); });
-  $('#cb-preview').innerHTML = COLOURS.map((c, i) =>
-    `<span style="background:${c.hex}">${symbolSvg(i)}</span>`).join('');
   renderOptions();
 
-  function show(name) {
-    screens.forEach((s) => s.classList.toggle('active', s.id === 'screen-' + name));
-  }
-
-  document.querySelectorAll('[data-go]').forEach((b) =>
-    b.addEventListener('click', () => { stop(); sfx.ui(); show(b.dataset.go); })
-  );
-
   // ---- Colour selection ---------------------------------------------------
-  COLOURS.forEach((c, i) => {
+  const swatches = COLOURS.map((c, i) => {
     const b = document.createElement('button');
     b.className = 'swatch';
     b.style.background = c.hex;
@@ -186,26 +257,39 @@
     b.setAttribute('aria-label', c.name);
     b.title = c.name;
     b.innerHTML = symbolSvg(i);
-    b.addEventListener('click', () => {
-      selected = i;
-      swatchWrap.querySelectorAll('.swatch').forEach((s, j) =>
-        s.setAttribute('aria-checked', String(j === i)));
-      btnStart.disabled = false;
-    });
+    b.addEventListener('click', () => { selected = i; renderSelect(); });
     swatchWrap.appendChild(b);
+    return b;
   });
+
+  function activeChallengeNames() {
+    return CHALLENGES.filter((c) => ch[c.key]).map((c) => c.name);
+  }
+
+  function renderSelect() {
+    // An extra colour can't stay picked once Colour chaos is off.
+    if (selected !== null && COLOURS[selected].extra && !ch.chaos) selected = null;
+    swatches.forEach((s, i) => {
+      s.classList.toggle('hidden', !!COLOURS[i].extra && !ch.chaos);
+      s.setAttribute('aria-checked', String(i === selected));
+    });
+    btnStart.disabled = selected === null;
+    const names = activeChallengeNames();
+    $('#active-ch').textContent = names.length ? 'Challenges: ' + names.join(', ') : '';
+  }
 
   btnStart.addEventListener('click', startGame);
   $('#btn-again').addEventListener('click', startGame);
-  $('#btn-quit').addEventListener('click', () => { stop(); show('menu'); });
+  $('#btn-quit').addEventListener('click', () => { stop(); sfx.ui(); show('menu'); });
 
-  // ---- Progress segments (six arcs around the circle) ---------------------
-  const segEls = [];
-  (function buildSegments() {
+  // ---- Progress bars around the shape ------------------------------------
+  let segEls = [];
+  function buildSegments(count) {
     const r = 82;
-    const gapDeg = 14;
-    const span = 360 / SEGMENTS;
-    for (let i = 0; i < SEGMENTS; i++) {
+    const gapDeg = count > 6 ? 9 : 14;
+    const span = 360 / count;
+    segGroup.innerHTML = '';
+    segEls = Array.from({ length: count }, (_, i) => {
       // start at the top, go clockwise
       const a1 = (-90 + i * span + gapDeg / 2) * Math.PI / 180;
       const a2 = (-90 + (i + 1) * span - gapDeg / 2) * Math.PI / 180;
@@ -213,35 +297,78 @@
       p.setAttribute('d',
         `M ${r * Math.cos(a1)} ${r * Math.sin(a1)} A ${r} ${r} 0 0 1 ${r * Math.cos(a2)} ${r * Math.sin(a2)}`);
       p.setAttribute('class', 'segment');
+      if (count > 6) p.style.strokeWidth = '9';
       segGroup.appendChild(p);
-      segEls.push(p);
-    }
-  })();
-
-  function renderSegments() {
-    segEls.forEach((p, i) => {
-      p.style.stroke = i < hits ? COLOURS[selected].hex : '';
+      return p;
     });
+  }
+  function renderSegments() {
+    segEls.forEach((p, i) => { p.style.stroke = i < hits ? COLOURS[selected].hex : ''; });
+  }
+
+  // ---- Moving shapes ------------------------------------------------------
+  const motion = { x: 0, y: 0, vx: 0, vy: 0, last: 0, raf: 0 };
+  function startMotion() {
+    arena.classList.add('moving');
+    const maxX = arena.clientWidth - mover.offsetWidth;
+    const maxY = arena.clientHeight - mover.offsetHeight;
+    motion.x = maxX / 2;
+    motion.y = maxY / 2;
+    const a = Math.random() * Math.PI * 2;
+    motion.vx = Math.cos(a);
+    motion.vy = Math.sin(a);
+    motion.last = performance.now();
+    cancelAnimationFrame(motion.raf);
+    motion.raf = requestAnimationFrame(stepMotion);
+  }
+  function stepMotion(now) {
+    const dt = Math.min(0.05, (now - motion.last) / 1000);
+    motion.last = now;
+    const maxX = Math.max(0, arena.clientWidth - mover.offsetWidth);
+    const maxY = Math.max(0, arena.clientHeight - mover.offsetHeight);
+    const v = MOVE_SPEED * mover.offsetWidth;
+    motion.x += motion.vx * v * dt;
+    motion.y += motion.vy * v * dt;
+    // bounce off the edges of the play area
+    if (motion.x < 0) { motion.x = 0; motion.vx = Math.abs(motion.vx); }
+    if (motion.x > maxX) { motion.x = maxX; motion.vx = -Math.abs(motion.vx); }
+    if (motion.y < 0) { motion.y = 0; motion.vy = Math.abs(motion.vy); }
+    if (motion.y > maxY) { motion.y = maxY; motion.vy = -Math.abs(motion.vy); }
+    mover.style.transform = `translate(${motion.x}px, ${motion.y}px)`;
+    if (running) motion.raf = requestAnimationFrame(stepMotion);
+  }
+  function stopMotion() {
+    cancelAnimationFrame(motion.raf);
+  }
+  function resetMotion() {
+    stopMotion();
+    arena.classList.remove('moving');
+    mover.style.transform = '';
   }
 
   // ---- Game loop ----------------------------------------------------------
+  const randomFrom = (list, not) => {
+    let n;
+    do { n = list[Math.floor(Math.random() * list.length)]; } while (not.includes(n));
+    return n;
+  };
   function pickNext() {
     // Never repeat the same colour twice in a row.
     if (current !== selected && Math.random() < BASE_CHANCE + CHANCE_STEP * sinceTarget) return selected;
-    let n;
-    do { n = Math.floor(Math.random() * COLOURS.length); } while (n === current || n === selected);
-    return n;
+    return randomFrom(palette, [current, selected]);
   }
+  const intervalFor = (h) => Math.max(speed.floor, speed.start * SPEEDUP ** Math.min(h, SPEED_STEPS));
 
   function setColour(i, silent) {
     previous = current;
     current = i;
     changedAt = performance.now();
     sinceTarget = i === selected ? 0 : sinceTarget + 1;
-    orb.style.fill = COLOURS[i].hex;
-    // scale the 40-unit symbol up to sit inside the 60-radius orb
-    orbSymbol.setAttribute('d', SHAPES[COLOURS[i].shape]);
-    orbSymbol.setAttribute('transform', 'scale(1.6)');
+    const c = COLOURS[i];
+    orb.style.fill = c.hex;
+    orb.style.stroke = c.hex;
+    orbSymbol.setAttribute('d', SHAPES[c.shape]);
+    orbSymbol.style.fill = symbolFill(c);
     if (!silent) sfx.tick();
   }
 
@@ -254,26 +381,37 @@
   function startGame() {
     if (selected === null) return;
     stop();
+    resetMotion();
+    palette = COLOURS.map((c, i) => i).filter((i) => ch.chaos || !COLOURS[i].extra);
+    speed = ch.nightmare ? SPEEDS.nightmare : SPEEDS.normal;
+    goal = ch.marathon ? 12 : 6;
     hits = 0;
-    interval = START_INTERVAL;
+    interval = intervalFor(0);
     sinceTarget = 0;
     current = -1;
+
+    const shape = ORB_SHAPES[ch.triangle ? 'triangle' : 'circle'];
+    orb.setAttribute('d', shape.d);
+    orb.style.strokeWidth = shape.stroke;
+    orbSymbol.setAttribute('transform', `scale(${shape.symbolScale})`);
+
+    buildSegments(goal);
+    renderSegments();
     chip.style.background = COLOURS[selected].hex;
     chip.innerHTML = symbolSvg(selected);
-    setHint('Tap the circle when it shows ' + COLOURS[selected].name.toLowerCase(), '');
-    renderSegments();
+    const names = activeChallengeNames();
+    setHint(names.length ? names.join(' · ') : 'Tap when it shows ' + COLOURS[selected].name.toLowerCase(), '');
     show('game');
     running = true;
-    // never open on the target colour
-    let first;
-    do { first = Math.floor(Math.random() * COLOURS.length); } while (first === selected);
-    setColour(first);
+    if (ch.moving) startMotion();
+    setColour(randomFrom(palette, [selected])); // never open on the target colour
     timer = setTimeout(tick, interval);
   }
 
   function stop() {
     running = false;
     clearTimeout(timer);
+    stopMotion();
   }
 
   function restartCycle() {
@@ -292,17 +430,17 @@
       hits++;
       renderSegments();
       flash('pop');
-      if (hits >= SEGMENTS) { sfx.win(); return win(); }
-      interval = Math.max(MIN_INTERVAL, interval * SPEEDUP);
-      setHint(`${hits} / ${SEGMENTS}`, 'good');
-      // move off the target immediately so one showing can't be scored twice
+      if (hits >= goal) { sfx.win(); return win(); }
+      interval = intervalFor(hits);
+      setHint(`${hits} / ${goal}`, 'good');
       sfx.hit(hits);
+      // move off the target immediately so one showing can't be scored twice
       setColour(pickNext(), true);
       previous = -1; // the grace window must not let a double-tap score twice
       restartCycle();
     } else {
       hits = 0;
-      interval = START_INTERVAL;
+      interval = intervalFor(0);
       renderSegments();
       flash('shake');
       sfx.miss();
@@ -315,12 +453,16 @@
   // pointerdown fires immediately (no click delay on mobile)
   orb.addEventListener('pointerdown', onTap);
   document.addEventListener('keydown', (e) => {
-    if ((e.code === 'Space' || e.code === 'Enter') && running) onTap(e);
+    // No keyboard shortcut with Moving shapes: the point is to hit a moving target.
+    if ((e.code === 'Space' || e.code === 'Enter') && running && !ch.moving) onTap(e);
   });
 
   function win() {
     stop();
-    setTimeout(() => show('win'), 450);
+    const names = activeChallengeNames();
+    $('#win-text').textContent = `${goal} in a row without a mistake.` +
+      (names.length ? ` Challenges: ${names.join(', ')}.` : '');
+    setTimeout(() => { resetMotion(); show('win'); }, 450);
   }
 
   function flash(cls) {
@@ -337,9 +479,10 @@
   // Pause when the tab is hidden so the player isn't punished for switching away
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && running) stop();
-    else if (!document.hidden && $('#screen-game').classList.contains('active') && !running && hits < SEGMENTS) {
+    else if (!document.hidden && $('#screen-game').classList.contains('active') && !running && hits < goal) {
       running = true;
       restartCycle();
+      if (ch.moving) { motion.last = performance.now(); motion.raf = requestAnimationFrame(stepMotion); }
     }
   });
 })();

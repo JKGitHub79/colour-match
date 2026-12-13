@@ -25,7 +25,7 @@
 
       <div class="panel">
         <h3 class="group">Sound</h3>
-        <div class="setting" data-switch="opt-sound">
+        <div class="setting" data-key="sound">
           <div class="setting-text">
             <span class="setting-name" id="lbl-sound">Sound effects</span>
             <span class="setting-desc">Ticks, hits, misses and the win fanfare</span>
@@ -43,7 +43,7 @@
 
       <div class="panel">
         <h3 class="group">Accessibility</h3>
-        <div class="setting" data-switch="opt-cb">
+        <div class="setting" data-key="colourblind">
           <div class="setting-text">
             <span class="setting-name" id="lbl-cb">Colourblind mode</span>
             <span class="setting-desc">Gives every colour its own shape, so you can play by shape alone</span>
@@ -56,6 +56,12 @@
         </div>
       </div>
 
+      <div class="panel">
+        <h3 class="group">Challenges</h3>
+        <p class="panel-note">Mix and match. Turn on as many as you dare.</p>
+        <div id="challenge-list"></div>
+      </div>
+
       <button class="btn btn-wide" data-go="menu">Back</button>
     </div>
   </section>
@@ -64,6 +70,7 @@
   <section id="screen-select" class="screen">
     <h2>Pick your colour</h2>
     <div id="swatches" class="swatches" role="radiogroup" aria-label="Colours"></div>
+    <p id="active-ch" class="active-ch"></p>
     <div class="row">
       <button class="btn" data-go="menu">Back</button>
       <button id="btn-start" class="btn btn-primary" disabled>Start</button>
@@ -76,12 +83,14 @@
       <button class="btn btn-small" id="btn-quit">&larr; Quit</button>
       <div class="target">Tap on <span id="target-chip" class="chip"></span></div>
     </div>
-    <div class="arena">
-      <svg id="board" viewBox="-100 -100 200 200" aria-label="Game board">
-        <g id="segments"></g>
-        <circle id="orb" cx="0" cy="0" r="60"></circle>
-        <path id="orb-symbol" class="symbol"></path>
-      </svg>
+    <div class="arena" id="arena">
+      <div class="mover" id="mover">
+        <svg id="board" viewBox="-100 -100 200 200" aria-label="Game board">
+          <g id="segments"></g>
+          <path id="orb"></path>
+          <path id="orb-symbol" class="symbol" fill-rule="evenodd"></path>
+        </svg>
+      </div>
     </div>
     <p id="hint" class="muted hint">Tap the circle when it shows your colour</p>
   </section>
@@ -89,7 +98,7 @@
   <!-- Win -->
   <section id="screen-win" class="screen">
     <h2 class="win-title">You win!</h2>
-    <p class="muted">Six in a row without a mistake.</p>
+    <p class="muted" id="win-text">Six in a row without a mistake.</p>
     <div class="menu-buttons">
       <button class="btn btn-primary" id="btn-again">Play again</button>
       <button class="btn" data-go="select">Change colour</button>
