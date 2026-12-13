@@ -194,9 +194,116 @@
     ui: () => tone(700, 0.05, { vol: 0.12 }),
   };
 
+  // ---- Levels -------------------------------------------------------------
+  const LEVELS = window.CM_LEVELS;
+  let browsing = Math.min(Math.max(0, settings.level | 0), LEVELS.length - 1); // card on show
+  let level = browsing;                                                         // level being played
+
+  // Full-screen themed background, crossfaded when it changes.
+  const bg = $('#bg');
+  let bgShown = -1;
+  function setBackground(i) {
+    if (bgShown === i) return;
+    bgShown = i;
+    const layer = document.createElement('div');
+    layer.className = 'bg-layer';
+    if (i !== 0) layer.classList.add('themed');
+    layer.innerHTML = LEVELS[i].scene();
+    const old = [...bg.children];
+    bg.appendChild(layer);
+    requestAnimationFrame(() => requestAnimationFrame(() => layer.classList.add('in')));
+    setTimeout(() => old.forEach((o) => o.remove()), 600);
+  }
+
+  // Small board drawn over the level preview; its circle cycles colours.
+  const miniBoard = (() => {
+    const r = 82, gap = 14, span = 60;
+    const segs = Array.from({ length: 6 }, (_, i) => {
+      const a1 = (-90 + i * span + gap / 2) * Math.PI / 180;
+      const a2 = (-90 + (i + 1) * span - gap / 2) * Math.PI / 180;
+      const fill = i < 2 ? COLOURS[3].hex : '#2a2e3b';
+      return `<path d="M ${f2(r * Math.cos(a1))} ${f2(r * Math.sin(a1))} A ${r} ${r} 0 0 1 ${f2(r * Math.cos(a2))} ${f2(r * Math.sin(a2))}" fill="none" stroke="${fill}" stroke-width="11" stroke-linecap="round"/>`;
+    }).join('');
+    return `<svg class="mini" viewBox="-100 -100 200 200" aria-hidden="true">
+      <circle r="97" fill="rgba(10,12,18,0.62)"/>${segs}
+      <circle class="orb-mini" r="60" fill="${COLOURS[0].hex}"/></svg>`;
+  })();
+  function f2(n) { return n.toFixed(2); }
+
+  const preview = $('#level-preview');
+  let previewTimer = null;
+  function renderLevels(dir) {
+    const L = LEVELS[browsing];
+    preview.innerHTML = `<div class="scene">${L.scene().replace('<svg ', '<svg class="scene-svg" ')}</div>${miniBoard}`;
+    preview.setAttribute('aria-label', `${L.name} preview`);
+    if (dir) {
+      preview.classList.remove('enter-next', 'enter-prev');
+      void preview.offsetWidth;
+      preview.classList.add(dir > 0 ? 'enter-next' : 'enter-prev');
+    }
+    $('#level-num').textContent = `Level ${browsing + 1} of ${LEVELS.length}`;
+    $('#level-name').textContent = L.name;
+    $('#level-desc').textContent = L.desc;
+    $('#lvl-prev').disabled = browsing === 0;
+    $('#lvl-next').disabled = browsing === LEVELS.length - 1;
+    $('#level-dots').innerHTML = LEVELS.map((l, i) =>
+      `<button aria-label="Level ${i + 1}: ${l.name}" aria-current="${i === browsing}" data-i="${i}"></button>`).join('');
+    setBackground(browsing);
+  }
+  function goLevel(i) {
+    if (i < 0 || i >= LEVELS.length || i === browsing) return;
+    const dir = i > browsing ? 1 : -1;
+    browsing = i;
+    sfx.ui();
+    renderLevels(dir);
+  }
+  function startPreviewCycle() {
+    clearInterval(previewTimer);
+    let k = 0;
+    previewTimer = setInterval(() => {
+      const o = preview.querySelector('.orb-mini');
+      if (o) o.setAttribute('fill', COLOURS[(k = (k + 1) % 10)].hex);
+    }, 650);
+  }
+
+  $('#lvl-prev').addEventListener('click', () => goLevel(browsing - 1));
+  $('#lvl-next').addEventListener('click', () => goLevel(browsing + 1));
+  $('#level-dots').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (b) goLevel(+b.dataset.i);
+  });
+  // Swipe left/right on the preview.
+  let swipeX = null;
+  preview.addEventListener('pointerdown', (e) => { swipeX = e.clientX; });
+  preview.addEventListener('pointerup', (e) => {
+    if (swipeX === null) return;
+    const dx = e.clientX - swipeX;
+    swipeX = null;
+    if (Math.abs(dx) > 40) goLevel(browsing + (dx < 0 ? 1 : -1));
+  });
+  document.addEventListener('keydown', (e) => {
+    if (!$('#screen-levels').classList.contains('active')) return;
+    if (e.key === 'ArrowLeft') goLevel(browsing - 1);
+    if (e.key === 'ArrowRight') goLevel(browsing + 1);
+  });
+  $('#btn-level').addEventListener('click', () => {
+    level = browsing;
+    settings.level = level;
+    save();
+    sfx.ui();
+    show('select');
+  });
+
   // ---- Navigation ---------------------------------------------------------
   function show(name) {
     if (name === 'select') renderSelect();
+    if (name === 'levels') { renderLevels(0); startPreviewCycle(); } else clearInterval(previewTimer);
+    // Menu and options use the classic look; everything after choosing a level uses its theme.
+    const themeOf = { levels: browsing, select: level, game: level, win: level };
+    const t = themeOf[name] ?? 0;
+    setBackground(t);
+    document.body.classList.toggle('themed', t !== 0);
+    document.body.classList.toggle('picking', name === 'levels');
     screens.forEach((s) => s.classList.toggle('active', s.id === 'screen-' + name));
   }
   document.querySelectorAll('[data-go]').forEach((b) =>
@@ -245,6 +352,7 @@
   });
   optVol.addEventListener('change', () => { save(); sfx.hit(1); });
   renderOptions();
+  show('menu');
 
   // ---- Colour selection ---------------------------------------------------
   const swatches = COLOURS.map((c, i) => {

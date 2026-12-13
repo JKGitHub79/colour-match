@@ -9,11 +9,12 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div id="bg" aria-hidden="true"></div>
   <!-- Main menu -->
   <section id="screen-menu" class="screen active">
     <h1 class="title">Colour<br><span>Match</span></h1>
     <div class="menu-buttons">
-      <button class="btn btn-primary" data-go="select">Play</button>
+      <button class="btn btn-primary" data-go="levels">Play</button>
       <button class="btn" data-go="options">Options</button>
     </div>
   </section>
@@ -66,13 +67,39 @@
     </div>
   </section>
 
+  <!-- Level selection -->
+  <section id="screen-levels" class="screen">
+    <h2>Choose a level</h2>
+    <div class="level-card" id="level-card">
+      <div class="level-stage">
+        <button class="arrow prev" id="lvl-prev" aria-label="Previous level">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <div class="level-preview" id="level-preview"></div>
+        <button class="arrow next" id="lvl-next" aria-label="Next level">
+          <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+      <div class="level-info">
+        <span class="level-num" id="level-num">Level 1</span>
+        <h3 class="level-name" id="level-name">Classic</h3>
+        <p class="level-desc" id="level-desc"></p>
+      </div>
+    </div>
+    <div class="dots" id="level-dots"></div>
+    <div class="row">
+      <button class="btn" data-go="menu">Back</button>
+      <button class="btn btn-primary" id="btn-level">Choose level</button>
+    </div>
+  </section>
+
   <!-- Colour selection -->
   <section id="screen-select" class="screen">
     <h2>Pick your colour</h2>
     <div id="swatches" class="swatches" role="radiogroup" aria-label="Colours"></div>
     <p id="active-ch" class="active-ch"></p>
     <div class="row">
-      <button class="btn" data-go="menu">Back</button>
+      <button class="btn" data-go="levels">Back</button>
       <button id="btn-start" class="btn btn-primary" disabled>Start</button>
     </div>
   </section>
@@ -86,6 +113,7 @@
     <div class="arena" id="arena">
       <div class="mover" id="mover">
         <svg id="board" viewBox="-100 -100 200 200" aria-label="Game board">
+          <circle class="plate" r="97"></circle>
           <g id="segments"></g>
           <path id="orb"></path>
           <path id="orb-symbol" class="symbol" fill-rule="evenodd"></path>
@@ -102,10 +130,12 @@
     <div class="menu-buttons">
       <button class="btn btn-primary" id="btn-again">Play again</button>
       <button class="btn" data-go="select">Change colour</button>
+      <button class="btn" data-go="levels">Change level</button>
       <button class="btn" data-go="menu">Main menu</button>
     </div>
   </section>
 
+  <script src="levels.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
